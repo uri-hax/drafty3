@@ -89,4 +89,8 @@ Run from `backend/`:
 | `go run ./tools/metrics --db db/name.db --users_db db/users.db` | Reports visitors, conversion, contributions, new rows, and accuracy per year (`--period month`) |
 | `go run ./tools/assess sample --db db/name.db --out sample.csv` | Writes a random sample to judge, then `assess import` records the judgments |
 
-See [_production/CUTOVER.md](_production/CUTOVER.md) for moving production to this system.
+See [_production/README.md](_production/README.md) for moving production to this system.
+
+## License
+
+The Drafty code is under the [Apache License 2.0](LICENSE). The data in each dataset is licensed separately from the code.
