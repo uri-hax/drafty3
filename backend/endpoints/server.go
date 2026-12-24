@@ -55,6 +55,7 @@ func main() {
 	// add testing environment and live site CORS policy, plus any other site hosting the client
 	origins := []string{
 		"http://localhost:4321",
+		"https://drafty-research.github.io",
 		"https://uri-hax.github.io",
 	}
 	if extra := os.Getenv("ALLOWED_ORIGINS"); extra != "" {

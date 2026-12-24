@@ -28,7 +28,7 @@ import (
 func main() {
 	configPath := flag.String("datasets", "", "Path to datasets.json")
 	dbRoot := flag.String("db_root", "", "Directory holding the dataset dbs")
-	siteURL := flag.String("site", "https://uri-hax.github.io/drafty3", "Base url of the spreadsheet site")
+	siteURL := flag.String("site", "https://drafty-research.github.io/drafty", "Base url of the spreadsheet site")
 	maxPerRun := flag.Int("max", 30, "Most issues to create in one run, to stay under github's limits")
 	delay := flag.Duration("delay", 2500*time.Millisecond, "Wait between issues, to stay under github's limits")
 	flag.Parse()
