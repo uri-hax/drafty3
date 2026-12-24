@@ -1,0 +1,19 @@
+University:
+  type: string
+  width: "25%"
+  edit: dropdown_free_text
+
+CourseCode:
+  type: string
+  width: "12%"
+  edit: free_text
+
+CourseName:
+  type: string
+  width: "33%"
+  edit: free_text
+
+Languages:
+  type: string[]
+  width: "30%"
+  edit: multi_select_free_text

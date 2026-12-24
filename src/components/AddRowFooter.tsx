@@ -8,9 +8,8 @@ import {
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import type { ColumnConfig, ColumnData } from '../interfaces/ColumnData';
 
-// set fonts
-const monoFont =
-  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+// fonts and colors come from the shared theme
+import { colors, monoFont } from '../config/theme';
 
 // interface for add row footer props
 interface AddRowFooterProps {
@@ -23,6 +22,9 @@ interface AddRowFooterProps {
   allFieldsFilled: boolean;
   columnSchema: Record<string, ColumnConfig>;
 }
+
+// columns where a value must come from the column's list
+const isListOnly = (config: ColumnConfig) => config.edit === 'dropdown' || config.edit === 'multi_select';
 
 // component for add row footer - appears at bottom of page when adding a new row contains inputs for new row
 const AddRowFooter: React.FC<AddRowFooterProps> = ({
@@ -41,12 +43,12 @@ const AddRowFooter: React.FC<AddRowFooterProps> = ({
       bottom: 0,
       left: 0,
       right: 0,
-      backgroundColor: 'white',
+      backgroundColor: colors.surface,
       padding: '10px',
       display: 'flex',
       alignItems: 'center',
       zIndex: 1000,
-      borderTop: '1px solid #ccc',
+      borderTop: `1px solid ${colors.border}`,
       overflowX: 'auto',
       fontFamily: monoFont,
     }}
@@ -66,6 +68,7 @@ const AddRowFooter: React.FC<AddRowFooterProps> = ({
             <Autocomplete
               key={key}
               multiple
+              freeSolo={!isListOnly(columnSchema[key])}
               options={optionsLists[key] || []}
               value={currentValues}
               onChange={(_, newValue) => {
@@ -114,6 +117,36 @@ const AddRowFooter: React.FC<AddRowFooterProps> = ({
             ? (newRowData[key] as string)
             : '';
 
+        // single values from a list - can only choose what's on the list
+        if (isListOnly(columnSchema[key])) {
+          return (
+            <Autocomplete
+              key={key}
+              options={optionsLists[key] || []}
+              value={currentValue || null}
+              onChange={(_, newValue) => {
+                setNewRowData((prev) => ({
+                  ...prev,
+                  [key]: newValue ?? '',
+                }));
+              }}
+              sx={{ margin: '5px', minWidth: '180px', fontFamily: monoFont }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label={key}
+                  size="small"
+                  sx={{
+                    '& .MuiInputBase-root': { fontFamily: monoFont },
+                    '& .MuiInputBase-input': { fontFamily: monoFont },
+                    '& .MuiInputLabel-root': { fontFamily: monoFont },
+                  }}
+                />
+              )}
+            />
+          );
+        }
+
         return (
           <TextField
             key={key}
@@ -155,7 +188,7 @@ const AddRowFooter: React.FC<AddRowFooterProps> = ({
         sx={{
           fontFamily: monoFont,
           textTransform: 'none',
-          backgroundColor: allFieldsFilled ? '#0b89ff' : undefined,
+          backgroundColor: allFieldsFilled ? colors.blue : undefined,
         }}
       >
         Submit

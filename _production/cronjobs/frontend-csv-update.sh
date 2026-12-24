@@ -16,47 +16,54 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
-# make sure temp directory exists
-mkdir -p "$REPO_DIR/tmp"
+# temporary directory for the generated csvs, emptied each run
+TEMP_DIR="$REPO_DIR/tmp/csv"
+rm -rf "$TEMP_DIR"
+mkdir -p "$TEMP_DIR"
 
-# sqlite database file (csprofs)
-DB_FILE="$REPO_DIR/backend/db/drafty_new_gorm.db"
-
-# temporary generated csv
-TEMP_CSV="$REPO_DIR/tmp/generated.csv"
-
-# csv file tracked in git that the frontend uses (csprofs)
-CURRENT_CSV="$REPO_DIR/public/suggestions.csv"
-
-# build a fresh csv from the sqlite database (csprofs)
-echo "Generating CSV..."
+# build a fresh csv for every enabled dataset in datasets.json
+echo "Generating CSVs..."
 cd "$BACKEND_DIR"
-go run "$BACKEND_DIR/csv/build_csv.go" --db "$DB_FILE" --out "$TEMP_CSV" --csv_type "csprofs"
+go run "$BACKEND_DIR/csv/build_csv.go" --datasets "$REPO_DIR/datasets.json" --db_root "$BACKEND_DIR/db" --out_dir "$TEMP_DIR" --yaml_dir "$REPO_DIR/public" --users_db "$BACKEND_DIR/db/users.db"
+# local
+# go run build_csv.go --db ../db/csprofs.db --out csprofs.csv --yaml ../../public/datasets/csprofs/columns.yaml
+cd "$REPO_DIR"
 
-# make sure the csv was actually created
-if [ ! -f "$TEMP_CSV" ]; then
-  echo "CSV was not created. Aborting."
+# make sure at least one csv was actually created (each dataset's files are in public/datasets/<name>/)
+if [ -z "$(find "$TEMP_DIR" -name '*.csv' -print -quit)" ]; then
+  echo "No CSVs were created. Aborting."
   exit 1
 fi
 
-# make sure current csv exists and if generated csv matches the current tracked csv then do nothing
-if [ -f "$CURRENT_CSV" ] && cmp -s "$TEMP_CSV" "$CURRENT_CSV"; then
-  echo "CSV unchanged. Exiting."
-  rm -f "$TEMP_CSV"
+# copy over each csv the frontend uses if it changed and stage it, keeping its folder under public/
+CHANGED=0
+while IFS= read -r TEMP_CSV; do
+  REL_PATH="${TEMP_CSV#"$TEMP_DIR"/}"
+  CURRENT_CSV="$REPO_DIR/public/$REL_PATH"
+
+  if [ -f "$CURRENT_CSV" ] && cmp -s "$TEMP_CSV" "$CURRENT_CSV"; then
+    echo "$REL_PATH unchanged."
+    continue
+  fi
+
+  mkdir -p "$(dirname "$CURRENT_CSV")"
+  cp "$TEMP_CSV" "$CURRENT_CSV"
+  git add "$CURRENT_CSV"
+  echo "$REL_PATH updated."
+  CHANGED=1
+done < <(find "$TEMP_DIR" -name '*.csv' | sort)
+
+# clean up temp files
+rm -rf "$TEMP_DIR"
+
+# nothing to commit if no csv changed
+if [ "$CHANGED" -eq 0 ]; then
+  echo "CSVs unchanged. Exiting."
   exit 0
 fi
 
-# overwrite tracked csv with the new one
-cp "$TEMP_CSV" "$CURRENT_CSV"
-
-# clean up temp file
-rm -f "$TEMP_CSV"
-
-# stage the updated csv
-git add "$CURRENT_CSV"
-
 # commit and push so github updates the frontend
-git commit -m "Update generated CSV"
+git commit -m "Update generated CSVs"
 git push origin main
 
-echo "Frontend CSV updated successfully."
+echo "Frontend CSVs updated successfully."

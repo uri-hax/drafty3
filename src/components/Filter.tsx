@@ -3,6 +3,7 @@ import { TextField, InputAdornment, IconButton } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
 import type { GridColumn } from '@glideapps/glide-data-grid';
+import { colors } from '../config/theme';
 
 // interface for the filter bar props
 interface FilterBarProps {
@@ -59,7 +60,8 @@ const FilterBar: React.FC<FilterBarProps> = ({
         gap: '0px',
         overflowX: 'hidden',
         padding: 0,
-        background: '#f0f0f0',
+        background: colors.surface,
+        borderBottom: `1px solid ${colors.border}`,
       }}
     >
       {/* map over columns to render a text input for each column with search and clear icons and handle changes to update filters in parent component */}
@@ -115,10 +117,10 @@ const FilterBar: React.FC<FilterBarProps> = ({
                     sx={{
                       padding: 0,
                       fontSize: 12,
-                      color: '#999',
+                      color: colors.textFaint,
 
                       '&:hover': {
-                        color: '#444',
+                        color: colors.text,
                         background: 'transparent',
                       },
                     }}
@@ -146,11 +148,11 @@ const FilterBar: React.FC<FilterBarProps> = ({
               '& .MuiOutlinedInput-root': {
                 boxSizing: 'border-box',
                 borderRadius: '4px',
-                background: '#fff',
+                background: colors.bg,
               },
 
               '& fieldset': {
-                borderColor: '#e5e5e7',
+                borderColor: colors.border,
               },
             }}
           />

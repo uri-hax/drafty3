@@ -1,8 +1,10 @@
 import './App.css';
+import { ThemeProvider } from '@mui/material/styles';
+import { colors, theme } from '../config/theme';
 import "@glideapps/glide-data-grid/dist/index.css";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Snackbar } from '@mui/material';
-import { CompactSelection, type BubbleCell, type EditableGridCell, type GridSelection, type Item, type GridColumn } from "@glideapps/glide-data-grid";
+import { CompactSelection, type DataEditorRef, type GridSelection, type Item, type GridColumn } from "@glideapps/glide-data-grid";
 import { fetchCsvData } from '../utils/csvParser';
 import type { ColumnData } from '../interfaces/ColumnData';
 import useWindowWidth from '../hooks/useWindow';
@@ -10,23 +12,21 @@ import Alert from './Alerts';
 import FilterBar from './Filter';
 import ActionButtons from './ActionButtons';
 import DataGridWrapper from './DataGridWrapper';
-import MultiSelectModal from './MultiSelectModal';
-import TextInputModal from "./FreeTextModal";
-import DropdownModal from "./DropdownModal";
-import DropdownFreeTextModal from "./DropdownFreeTextModal";
+import CellPanel from './CellPanel';
 import AddRowFooter from './AddRowFooter';
 import DeleteRowFooter from './DeleteRowFooter';
-import { ensureSession, type BackendSession } from "../lib/sessions";
-import { recordCellClick, recordCellEdit, recordColumnSearch, recordRowAdd, recordRowDelete } from "../lib/interactions"
+import { createRow, deleteRow, logInteraction, recordCellClick, recordColumnSearch, recordSort } from "../lib/interactions"
 import type { ColumnConfig } from '../interfaces/ColumnData';
-import { getColumnId, getSuggestionTypeValues } from "../lib/edits";
+import { getChanges, getColumns, getColumnValues } from "../lib/edits";
 import { checkBackendHealth } from '../lib/health';
-import FreeTextModal from './FreeTextModal';
+import { buildRowSearchQuery } from '../lib/webSearch';
+import { getGridProvenance, type GridProvenance } from '../lib/provenance';
 import { datasetFiles, datasetLabels } from "../config/AppConfig";
 import {
   getColumnMatches,
   valueToString,
   sortRows,
+  applyChanges,
   handleAlertSnackbarClose,
   handleContributionSnackbarClose,
   handleHomePage,
@@ -47,18 +47,23 @@ export default function App() {
     }
   }, []);
 
-  const [session, setSession] = useState<BackendSession | null>(null);
-  
   const [backendAvailable, setBackendAvailable] = useState<boolean>(false);
-
-  // make sure we have a session before doing anything else
+  // which cells people, agents, or admins made current, for the grid's provenance icons
+  const [provenance, setProvenance] = useState<GridProvenance>(new Map());
+  // the side panel starts below the top bar, so the bar and its provenance key stay visible
+  const topBarRef = useRef<HTMLDivElement>(null);
+  const [topBarHeight, setTopBarHeight] = useState(0);
   useEffect(() => {
-    if (!backendAvailable) return;
-
-    ensureSession()
-      .then((data) => setSession(data.session))
-      .catch(console.error);
-  }, [backendAvailable]);
+    const bar = topBarRef.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(() => setTopBarHeight(bar.offsetHeight));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+  const refreshProvenance = () =>
+    getGridProvenance()
+      .then(setProvenance)
+      .catch((err) => console.error("Failed to load provenance:", err));
 
   const gridWidth = useWindowWidth();
 
@@ -70,9 +75,11 @@ export default function App() {
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
   const [isAddingRow, setIsAddingRow] = useState<boolean>(false);
   const [newRowData, setNewRowData] = useState<ColumnData>({});
-  const [isMultiOverlayVisible, setIsMultiOverlayVisible] = useState<boolean>(false);
-  const [selectedMultiOptions, setSelectedMultiOptions] = useState<string[]>([]);
-  const [editingCell, setEditingCell] = useState<{ row: number; colKey: string } | null>(null);
+  // the cell open in the panel, by row id so it stays right when filters and sorting move rows
+  const [panelCell, setPanelCell] = useState<{ idRow: number; colKey: string } | null>(null);
+  const gridRef = useRef<DataEditorRef>(null);
+  // the page-load work below reruns on resize, but what's logged and opened should only happen once
+  const pageLoadHandled = useRef<boolean>(false);
 
   const [gridSelection, setGridSelection] = useState<GridSelection>({
     current: undefined,
@@ -92,20 +99,11 @@ export default function App() {
   const [deleteComment, setDeleteComment] = useState<string>("");
   const [pendingDeleteRows, setPendingDeleteRows] = useState<ColumnData[]>([]);
 
-  const [isTextOverlayVisible, setIsTextOverlayVisible] = useState<boolean>(false);
-  const [textDraft, setTextDraft] = useState<string>("");
-
-  const [isDropdownOverlayVisible, setIsDropdownOverlayVisible] = useState<boolean>(false);
-  const [isDropdownFreeTextOverlayVisible, setIsDropdownFreeTextOverlayVisible] = useState<boolean>(false);
-
-  const [freeTextAltDraft, setFreeTextAltDraft] = useState<string>("");
-
-  const [suggestionTypeIds, setSuggestionTypeIds] = useState<Record<string, number>>({});
-  const [suggestionTypeValues, setSuggestionTypeValues] = useState<Record<string, string[]>>({});
-
-  const [activeOptionsList, setActiveOptionsList] = useState<string[]>([]);
+  // column name -> column id
+  const [columnIds, setColumnIds] = useState<Record<string, number>>({});
 
   const [flashDowntimeMessage, setFlashDowntimeMessage] = useState(false);
+  const [rowError, setRowError] = useState<string>("");
 
   // get the dataset we're in from the url
   const base = import.meta.env.BASE_URL;
@@ -122,6 +120,7 @@ export default function App() {
         const isHealthy = await checkBackendHealth();
         setBackendAvailable(isHealthy);
         console.log("Backend health:", isHealthy);
+        if (isHealthy) refreshProvenance();
 
         const { gridColumns, parsedData, optionsLists, columnSchema } =
           await fetchCsvData(
@@ -130,48 +129,33 @@ export default function App() {
             `${base}${datasetFiles[dataset].yaml}`
           );
   
-        console.log("Grid Columns:", gridColumns);
-        console.log("Parsed Data:", parsedData);
-        console.log("Options Lists:", optionsLists);
-        console.log("Column Schema:", columnSchema);
-  
+        // the csv is rebuilt on a schedule, so apply what's changed since then
+        let rows = parsedData;
+        // column name -> column id, also used below before state has updated
+        const idMap: Record<string, number> = {};
+
+        if (isHealthy) {
+          try {
+            const [serverColumns, changes] = await Promise.all([getColumns(), getChanges()]);
+            for (const column of serverColumns) {
+              idMap[column.name] = column.idColumn;
+            }
+            rows = applyChanges(parsedData, changes, columnSchema);
+          } catch (error) {
+            console.error("Error fetching columns and recent changes:", error);
+          }
+          setColumnIds(idMap);
+        }
+
         setColumns(gridColumns);
-        setData(parsedData);
-        setFilteredData(parsedData);
+        setData(rows);
+        setFilteredData(rows);
         setOptionsLists(optionsLists);
         setColumnSchema(columnSchema);
 
-        const schemaColumnNames = Object.keys(columnSchema);
-
-        if (isHealthy) {
-          const idPairs = await Promise.all(
-            schemaColumnNames.map(
-              (name) =>
-                new Promise<[string, number] | null>((resolve) => {
-                  getColumnId(
-                    name,
-                    (res) => resolve([name, res.idSuggestionType]),
-                    () => resolve(null)
-                  );
-                })
-            )
-          );
-
-          const idMap: Record<string, number> = {};
-
-          for (const pair of idPairs) {
-            if (!pair) continue;
-
-            const [name, id] = pair;
-            idMap[name] = id;
-          }
-
-          setSuggestionTypeIds(idMap);
-        }
-  
         const params = new URLSearchParams(window.location.search);
         const initialFilters: Record<string, string> = {};
-        const columnKeys = Object.keys(parsedData[0] || {});
+        const columnKeys = gridColumns.map((col) => col.id as string);
   
         columnKeys.forEach((name) => {
           const value = params.get(name);
@@ -186,7 +170,27 @@ export default function App() {
           (v) => v && v.trim() !== ""
         ).length;
 
-        if (isHealthy) {
+        const isFirstLoad = !pageLoadHandled.current;
+        pageLoadHandled.current = true;
+
+        // a link from a github issue opens that cell, and the visit records which flag brought the person here
+        const linkedRow = Number(params.get("row")) || undefined;
+        const linkedCol = params.get("col") ?? undefined;
+        const fromFlag = Number(params.get("fromFlag")) || undefined;
+
+        if (isFirstLoad && isHealthy) {
+          logInteraction("visit", {
+            idRow: linkedRow,
+            idColumn: linkedCol ? idMap[linkedCol] : undefined,
+            details: fromFlag ? { fromFlag } : undefined,
+          });
+        }
+
+        if (isFirstLoad && linkedRow) {
+          openLinkedCell(linkedRow, linkedCol, rows, gridColumns);
+        }
+
+        if (isFirstLoad && isHealthy) {
           for (const [colKey, value] of Object.entries(initialFilters)) {
             const trimmed = value.trim();
             if (!trimmed) continue;
@@ -202,6 +206,7 @@ export default function App() {
             const isFromURL = true;
 
             recordColumnSearch(
+              idMap[colKey],
               value,
               matchedValues,
               isPartial,
@@ -225,6 +230,29 @@ export default function App() {
   
     fetchData();
   }, [gridWidth]);
+
+  // open the panel on a linked row and cell, and scroll the grid to it
+  const openLinkedCell = (idRow: number, colKey: string | undefined, rows: ColumnData[], gridColumns: GridColumn[]) => {
+    const row = rows.findIndex((r) => Number(r["idRow"]) === idRow);
+    if (row < 0) {
+      return;
+    }
+
+    const col = Math.max(0, gridColumns.findIndex((c) => c.id === colKey));
+    const key = gridColumns[col]?.id as string | undefined;
+    if (!key) {
+      return;
+    }
+
+    setPanelCell({ idRow, colKey: key });
+    setGridSelection({
+      current: { cell: [col, row], range: { x: col, y: row, width: 1, height: 1 }, rangeStack: [] },
+      rows: CompactSelection.empty(),
+      columns: CompactSelection.empty(),
+    });
+    // the grid has to render the rows before it can scroll to one
+    setTimeout(() => gridRef.current?.scrollTo(col, row, "both", 0, 0, { vAlign: "center" }), 100);
+  };
 
   // re-apply filters and sorting whenever relevant state changes
   useEffect(() => {
@@ -311,6 +339,7 @@ export default function App() {
       const isFromURL = false; 
 
       recordColumnSearch(
+        columnIds[colKey],
         value,
         matchedValues,
         isPartial,
@@ -319,6 +348,13 @@ export default function App() {
       );
     }
   };
+
+  // fill the add row footer's lists when it opens
+  useEffect(() => {
+    if (isAddingRow && backendAvailable) {
+      loadRowOptions();
+    }
+  }, [isAddingRow, backendAvailable]);
 
   // determine if all required fields for adding a new row are filled and valid
   const allFieldsFilled = React.useMemo(() => {
@@ -342,245 +378,55 @@ export default function App() {
     return deleteComment.trim() !== "";
   }, [deleteComment]);
 
-  // get the suggestion type values for a given column to show in the dropdowns on editing
-  const getOptionsForCol = (colKey: string) =>
-    suggestionTypeValues[colKey] ?? optionsLists[colKey] ?? [];
+  // a list-only column's list comes from the server, so new rows can only choose what's allowed
+  const loadRowOptions = () => {
+    for (const [colKey, config] of Object.entries(columnSchema)) {
+      const id = columnIds[colKey];
+      if (!id || config.edit === "free_text") {
+        continue;
+      }
 
-  // ensure suggestion type values are loaded for a given column by fetching from the backend based on the suggestion type id if not already loaded
-  const ensureSuggestionValuesLoaded = (colKey: string) => {
-    if (suggestionTypeValues[colKey]) {
-      return;
-    }
-
-    const id = suggestionTypeIds[colKey];
-    if (!id) {
-      return;
-    }
-
-    if (backendAvailable) {
-      getSuggestionTypeValues(
-        id,
-        (rows) => {
-          const values = rows.map((r) => r.Value);
-          setSuggestionTypeValues((prev) => ({
-            ...prev,
-            [colKey]: values,
-          }));
-
-          setActiveOptionsList(values);
-        },
-        (err) => {
-          console.error(`Failed to load SuggestionTypeValues for ${colKey} (id=${id})`, err);
-          setSuggestionTypeValues((prev) => ({
-            ...prev,
-            [colKey]: [],
-          }));
-
-          setActiveOptionsList([]);
-        }
-      );
+      getColumnValues(id)
+        .then((res) => setOptionsLists((prev) => ({ ...prev, [colKey]: res.values })))
+        .catch((err) => console.error(`Failed to load values for ${colKey}:`, err));
     }
   };
 
-  // handle when a cell is activated for editing by showing the appropriate overlay based on the column config for that cell
+  // open the panel when a cell is activated
   const onCellEditorActivated = (cell: Item) => {
-    if (!backendAvailable) {
-      showDowntimeMessage();
-      return;
-    }
-
     const [col, row] = cell;
-    const colKey = columns[col].id as string;
-
     const rowObj = filteredData[row];
-
-    setIsMultiOverlayVisible(false);
-    setIsTextOverlayVisible(false);
-    setIsDropdownOverlayVisible(false);
-    setIsDropdownFreeTextOverlayVisible(false);
-
-    setActiveOptionsList(getOptionsForCol(colKey));
-    const config = columnSchema[colKey];
-    const colType = config?.type ?? "string";
-    const editType =
-      config?.edit ?? (colType === "string[]" ? "multi_select" : "free_text");
-
-    setEditingCell({ row, colKey });
-    if (
-      editType === "multi_select" ||
-      editType === "dropdown" ||
-      editType === "dropdown_free_text"
-    ) {
-      ensureSuggestionValuesLoaded(colKey);
-    }
-    const cellVal = rowObj[colKey];
-
-    // multi select modal
-    if (colType === "string[]" && editType === "multi_select") {
-      setSelectedMultiOptions(Array.isArray(cellVal) ? cellVal : []);
-      setIsMultiOverlayVisible(true);
+    if (!rowObj) {
       return;
     }
 
-    // free text modal
-    if (colType === "string" && editType === "free_text") {
-      setTextDraft(cellVal != null ? String(cellVal) : "");
-      setIsTextOverlayVisible(true);
-      return;
-    }
-
-    // dropdown modal
-    if (colType === "string" && editType === "dropdown") {
-      setTextDraft(cellVal != null ? String(cellVal) : "");
-      setIsDropdownOverlayVisible(true);
-      return;
-    }
-
-    // dropdown + free text modal
-    if (colType === "string" && editType === "dropdown_free_text") {
-      setTextDraft(cellVal != null ? String(cellVal) : ""); 
-      setFreeTextAltDraft(""); 
-      setIsDropdownFreeTextOverlayVisible(true);
-      return;
-    }
-
-    // fallback is free text
-    setTextDraft(cellVal != null ? String(cellVal) : "");
-    setIsTextOverlayVisible(true);
+    setPanelCell({ idRow: Number(rowObj["idRow"]), colKey: columns[col].id as string });
   };
 
-  // handle saving an edit from the multi select modal by updating the data and filtered data states, closing the modal, and recording the edit interaction
-  const handleSaveMulti = () => {
-    if (editingCell && backendAvailable) {
-      const { row, colKey } = editingCell;
-      const updatedData = [...data];
-      const actualRowIndex = data.indexOf(filteredData[row]);
-      updatedData[actualRowIndex][colKey] = [...selectedMultiOptions];
-      setData(updatedData);
-      setFilteredData(updatedData);
-      setIsMultiOverlayVisible(false);
-      setEditingCell(null);
+  // keep the grid showing what the panel saved or loaded
+  const handleCellChanged = (idRow: number, colKey: string, values: string[]) => {
+    const isList = columnSchema[colKey]?.type === "string[]";
+    const next = isList ? values : (values[0] ?? "");
 
-      const rowObj = filteredData[row];
-      const rowId = Number(rowObj["idUniqueID"]);
-      const columnId = suggestionTypeIds[colKey];
-      const suggestion = JSON.stringify(selectedMultiOptions);
+    // a real change moves the cell's provenance icon; the panel also calls this just to sync on open
+    const shown = data.find((r) => Number(r["idRow"]) === idRow)?.[colKey];
+    if (backendAvailable && JSON.stringify(shown) !== JSON.stringify(next)) refreshProvenance();
 
-      recordCellEdit(columnId, rowId, suggestion);
-
-      setContributionSnackbarOpen(true);
-    }
-  };
-
-  // handle saving an edit from the free text modal by updating the data and filtered data states, closing the modal, and recording the edit interaction
-  const handleSaveText = () => {
-    if (editingCell && backendAvailable) {
-      const { row, colKey } = editingCell;
-      const updatedData = [...data];
-      const actualRowIndex = data.indexOf(filteredData[row]);
-      updatedData[actualRowIndex][colKey] = textDraft
-      setData(updatedData);
-      setFilteredData(updatedData);
-      setIsTextOverlayVisible(false);
-      setEditingCell(null);
-
-      const rowObj = filteredData[row];
-      const rowId = Number(rowObj["idUniqueID"]);
-      const columnId = suggestionTypeIds[colKey];
-
-      recordCellEdit(columnId, rowId, textDraft);
-
-      setContributionSnackbarOpen(true);
-    }
-  };
-
-  // handle saving an edit from the dropdown modal by updating the data and filtered data states, closing the modal, and recording the edit interaction
-  const handleSaveDropdown = () => {
-    if (editingCell && backendAvailable) {
-      const { row, colKey } = editingCell;
-      const updatedData = [...data];
-      const actualRowIndex = data.indexOf(filteredData[row]);
-      updatedData[actualRowIndex][colKey] = textDraft;
-      setData(updatedData);
-      setFilteredData(updatedData);
-      setIsDropdownOverlayVisible(false);
-      setEditingCell(null);
-
-      const rowObj = filteredData[row];
-      const rowId = Number(rowObj["idUniqueID"]);
-      const columnId = suggestionTypeIds[colKey];
-
-      recordCellEdit(columnId, rowId, textDraft);
-
-      setContributionSnackbarOpen(true);
-    }
-  };
-
-  // handle saving an edit from the dropdown + free text modal by updating the data and filtered data states, closing the modal, and recording the edit interaction
-  const handleSaveDropdownFreeText = () => {
-    if (editingCell && backendAvailable) {
-      const { row, colKey } = editingCell;
-      const updatedData = [...data];
-      const actualRowIndex = data.indexOf(filteredData[row]);
-
-      const finalValue =
-        freeTextAltDraft.trim() !== "" ? freeTextAltDraft.trim() : textDraft;
-
-      updatedData[actualRowIndex][colKey] = finalValue;
-      setData(updatedData);
-      setFilteredData(updatedData);
-      setIsDropdownFreeTextOverlayVisible(false);
-      setEditingCell(null);
-
-      const rowObj = filteredData[row];
-      const rowId = Number(rowObj["idUniqueID"]);
-      const columnId = suggestionTypeIds[colKey];
-
-      recordCellEdit(columnId, rowId, finalValue);
-
-      setContributionSnackbarOpen(true);
-    }
-  };
-
-  // old handle cell edit function for free text edits before modals (not currently used)
-  const onCellEdited = (cell: Item, newValue: EditableGridCell | BubbleCell) => {
-    if (!backendAvailable) {
-      showDowntimeMessage();
-      return;
-    }
-
-    const [col, row] = cell;
-    const colKey = columns[col].id as string;
-    const colType = columnSchema[colKey].type || 'string';
-    const updatedData = [...data];
-    const actualRowIndex = data.indexOf(filteredData[row]);
-
-    let suggestion = "";
-
-    if (colType === "string[]") {
-      if (newValue.kind === "bubble") {
-        const bubbleValue = newValue.data as string[];
-        updatedData[actualRowIndex][colKey] = bubbleValue;
-        suggestion = JSON.stringify(bubbleValue);
+    setData((prev) => {
+      const index = prev.findIndex((r) => Number(r["idRow"]) === idRow);
+      if (index < 0) {
+        return prev;
       }
-    } else {
-      if (newValue.kind === "text") {
-        const textValue = newValue.data as string;
-        updatedData[actualRowIndex][colKey] = textValue;
-        suggestion = textValue;
+
+      const existing = prev[index][colKey];
+      if (JSON.stringify(existing) === JSON.stringify(next)) {
+        return prev;
       }
-    }
 
-    setData(updatedData);
-    setFilteredData(updatedData);
-
-    const rowObj = filteredData[row];
-    const rowId = Number(rowObj["idUniqueID"]);
-    const columnId = suggestionTypeIds[colKey];
-
-    recordCellEdit(columnId, rowId, suggestion);
-
-    setContributionSnackbarOpen(true);
+      const updated = [...prev];
+      updated[index] = { ...prev[index], [colKey]: next };
+      return updated;
+    });
   };
 
   // handle when the grid selection changes by recording the cell click interaction if a cell is selected and updating the grid selection state
@@ -593,9 +439,20 @@ export default function App() {
       const rowObj = filteredData[row];
 
       if (rowObj) {
-        const rowId = Number(rowObj["idUniqueID"]);
-        const columnId = suggestionTypeIds[colKey];
-        recordCellClick(columnId, rowId, rowObj);
+        const cellVal = rowObj[colKey];
+        const normalizedCellVal = Array.isArray(cellVal) ? cellVal.join(", ") : cellVal;
+        const rowId = Number(rowObj["idRow"]);
+        const columnId = columnIds[colKey];
+        recordCellClick(columnId, rowId, normalizedCellVal);
+      }
+    }
+
+    // an open panel follows the selected cell, so people can move through a column without reopening it
+    if (cell && panelCell) {
+      const [col, row] = cell;
+      const rowObj = filteredData[row];
+      if (rowObj) {
+        setPanelCell({ idRow: Number(rowObj["idRow"]), colKey: columns[col].id as string });
       }
     }
 
@@ -664,8 +521,12 @@ export default function App() {
 
     // only delete one row at a time for now
     const rowObj = pendingDeleteRows[0];
-    const rowId = Number(rowObj["idUniqueID"]);
-    recordRowDelete(rowId, deleteComment);
+    const rowId = Number(rowObj["idRow"]);
+    deleteRow(rowId, deleteComment).catch((err) => console.error("Failed to delete row:", err));
+
+    if (panelCell?.idRow === rowId) {
+      setPanelCell(null);
+    }
 
     setIsDeletingRow(false);
     setDeleteComment("");
@@ -692,40 +553,26 @@ export default function App() {
       return;
     }
 
-    const cells = columns.map((col) => {
+    const values: Record<number, string[]> = {};
+    for (const col of columns) {
       const colKey = col.id as string;
       const rawValue = newRowData[colKey];
+      values[columnIds[colKey]] = Array.isArray(rawValue) ? rawValue : [String(rawValue ?? "")];
+    }
 
-      let suggestion = "";
-
-      if (Array.isArray(rawValue)) {
-        suggestion = JSON.stringify(rawValue);
-      } 
-      else if (rawValue != null) {
-        suggestion = String(rawValue);
-      }
-
-      return {
-        IDSuggestionType: suggestionTypeIds[colKey],
-        Suggestion: suggestion,
-        Active: 1, // default
-        Confidence: 0, // default
-      };
-    });
-
-    recordRowAdd(
-      cells,
-      async (res) => {
-        const responseData = await res.json();
-        const newRowId = Number(responseData.idUniqueID);
+    createRow(values)
+      .then((res) => {
+        if (!res.ok || !res.body?.idRow) {
+          setRowError(res.body?.error ?? "That row couldn't be added.");
+          return;
+        }
 
         const rowToAdd: ColumnData = {
           ...newRowData,
-          idUniqueID: String(newRowId),
+          idRow: String(res.body.idRow),
         };
 
         setData((prev) => [...prev, rowToAdd]);
-        setFilteredData((prev) => [...prev, rowToAdd]);
 
         const resetObj: ColumnData = {};
         for (const key of Object.keys(columnSchema)) {
@@ -736,21 +583,22 @@ export default function App() {
         setIsAddingRow(false);
 
         setContributionSnackbarOpen(true);
-      },
-      (err) => {
+      })
+      .catch((err) => {
         console.error("Failed to add row:", err);
-      }
-    );
+        setRowError("That row couldn't be added. Please try again.");
+      });
   };
 
   // handle sorting when a column header is clicked by updating the sort column and direction state
   const handleHeaderSort = (colKey: string) => {
-    if (sortColKey !== colKey) {
-      setSortColKey(colKey);
-      setSortDir("asc");
-    } 
-    else {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    const nextDir: SortDir = sortColKey === colKey && sortDir === "asc" ? "desc" : "asc";
+
+    setSortColKey(colKey);
+    setSortDir(nextDir);
+
+    if (backendAvailable && columnIds[colKey]) {
+      recordSort(columnIds[colKey], nextDir);
     }
   };
 
@@ -765,9 +613,19 @@ export default function App() {
   // get the label for the current dataset to show in the UI
   const datasetLabel = datasetLabels[dataset];
 
+  // the row open in the panel, named by its first column
+  const panelRow = panelCell ? data.find((r) => Number(r["idRow"]) === panelCell.idRow) : undefined;
+  const firstColumn = columns[0]?.id as string | undefined;
+  const firstValue = panelRow && firstColumn ? panelRow[firstColumn] : "";
+  const panelRowLabel = (Array.isArray(firstValue) ? firstValue.join(", ") : firstValue) || `Row ${panelCell?.idRow}`;
+  const panelValue = panelRow && panelCell ? panelRow[panelCell.colKey] : "";
+  const panelFallback = Array.isArray(panelValue) ? panelValue : panelValue ? [panelValue] : [];
+
   // render the app with the action buttons at the top, filter bar below that if there are columns, the data grid taking up the rest of the space, and various modals and snackbars as needed
   return (
+    <ThemeProvider theme={theme}>
     <div className="App" style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+      <div ref={topBarRef}>
       <ActionButtons
         backendAvailable={backendAvailable}
         flashDowntimeMessage={flashDowntimeMessage}
@@ -779,7 +637,10 @@ export default function App() {
         setIsAddingRow={setIsAddingRow}
         handleDeleteRow={handleDeleteRow}
         setIsDeletingRow={setIsDeletingRow}
+        showProvenanceKey
+        showAdminInKey={[...provenance.values()].some((kinds) => kinds.includes("system"))}
       />
+      </div>
 
       {columns.length > 0 ? (
         <FilterBar
@@ -796,7 +657,6 @@ export default function App() {
         <DataGridWrapper
           columns={columns}
           filteredData={filteredData}
-          onCellEdited={onCellEdited}
           onCellEditorActivated={onCellEditorActivated}
           gridSelection={gridSelection}
           onGridSelectionChange={onGridSelectionChange}
@@ -806,54 +666,37 @@ export default function App() {
           onHeaderSort={handleHeaderSort}
           sortColKey={sortColKey}
           sortDir={sortDir}
+          gridRef={gridRef}
+          provenance={provenance}
         />
       </div>
 
-      <MultiSelectModal
-        isOverlayVisible={isMultiOverlayVisible}
-        setIsOverlayVisible={setIsMultiOverlayVisible}
-        handleSaveOptions={handleSaveMulti}
-        optionsList={activeOptionsList}
-        multiple={true}
-        selectedOptions={selectedMultiOptions}
-        setSelectedOptions={setSelectedMultiOptions}
-        title = "Select Value(s)"
-        column={editingCell?.colKey}
-      />
+      {panelCell && columnSchema[panelCell.colKey] && columnIds[panelCell.colKey] && (
+        <CellPanel
+          idRow={panelCell.idRow}
+          idColumn={columnIds[panelCell.colKey]}
+          colKey={panelCell.colKey}
+          rowLabel={panelRowLabel}
+          searchQuery={buildRowSearchQuery(panelRow, columnSchema, panelCell.colKey)}
+          config={columnSchema[panelCell.colKey]}
+          fallbackValues={panelFallback}
+          backendAvailable={backendAvailable}
+          windowWidth={gridWidth}
+          topOffset={topBarHeight}
+          onClose={() => setPanelCell(null)}
+          onCellChanged={handleCellChanged}
+        />
+      )}
 
-      <FreeTextModal
-        isOverlayVisible={isTextOverlayVisible}
-        setIsOverlayVisible={setIsTextOverlayVisible}
-        title={"Edit Value"}
-        value={textDraft}
-        setValue={setTextDraft}
-        column={editingCell?.colKey}
-        handleSave={handleSaveText}
-      />
-
-      <DropdownModal
-        isOverlayVisible={isDropdownOverlayVisible}
-        setIsOverlayVisible={setIsDropdownOverlayVisible}
-        optionsList={activeOptionsList}
-        title={"Select Value"}
-        value={textDraft}
-        setValue={setTextDraft}
-        handleSave={handleSaveDropdown}
-        column={editingCell?.colKey}
-      />
-
-      <DropdownFreeTextModal
-        isOverlayVisible={isDropdownFreeTextOverlayVisible}
-        setIsOverlayVisible={setIsDropdownFreeTextOverlayVisible}
-        optionsList={activeOptionsList}
-        title={"Select Value"}
-        dropdownValue={textDraft}
-        setDropdownValue={setTextDraft}
-        draftValue={freeTextAltDraft}
-        setDraftValue={setFreeTextAltDraft}
-        handleSave={handleSaveDropdownFreeText}
-        column={editingCell?.colKey}
-      />
+      <Snackbar
+        open={rowError !== ""}
+        autoHideDuration={6000}
+        onClose={() => setRowError("")}
+      >
+        <Alert onClose={() => setRowError("")} severity="warning">
+          {rowError}
+        </Alert>
+      </Snackbar>
 
       <Snackbar
         open={alertSnackbarOpen}
@@ -877,11 +720,11 @@ export default function App() {
           onClose={() => handleContributionSnackbarClose(setContributionSnackbarOpen)}
           severity="success"
           sx={{
-            backgroundColor: "#0b89ff",
+            backgroundColor: colors.blue,
             color: "#fff",
           }}
         >
-          Thanks for contributing! You'll see your edits fully reflect within 15 minutes.
+          Thanks for contributing!
         </Alert>
       </Snackbar>
 
@@ -908,5 +751,6 @@ export default function App() {
         />
       )}
     </div>
+    </ThemeProvider>
   );
 }

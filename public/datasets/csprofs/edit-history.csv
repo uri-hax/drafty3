@@ -1,3 +1,23 @@
-When,EditedBy,Action,WhoWasEdited,Column,ChangedFrom,ChangedTo
-2024-11-24 14:58,anon10271783,del row,"Cindy Ya Xiong (Georgia Institute of Technology)",FullName,"Cindy Ya Xiong","[row deleted]"
-2024-11-24 12:20,anon10271783,edit cell,"Zirui Liu (University of Minnesota)",University,"Arizona State University","University of Minnesota"
+When,EditedBy,Action,Row,Column,ChangedFrom,ChangedTo
+2026-12-23 23:29:31.323,person 2,edit cell,Brian C. Nelson,University,Arizona State University,Brown University
+2026-12-23 23:24:20.251,person 2,edit cell,Aviral Shrivastava,University,Boston University,Augusta University
+2026-12-23 23:22:32.527,person 2,edit cell,Arunabha Sen,Bachelors,Jadavpur University,Aalborg University
+2026-12-23 23:11:46.497,person 2,edit cell,Aviral Shrivastava,University,e,Boston University
+2026-12-23 23:11:43.392,person 2,edit cell,Aviral Shrivastava,University,Boston University,e
+2026-12-23 22:29:41.029,person 2,edit cell,Nancy S. Pollard,Bachelors,,Aarhus University
+2026-12-23 22:24:19.957,person 2,edit cell,Manuel Egele,SubField,,e
+2026-12-23 22:18:36.586,person 2,edit cell,Michel Kinsy,University,"University of California, Berkeley",Texas A&M University
+2026-12-23 22:18:33.840,person 2,edit cell,Michel Kinsy,University,Texas A&M University,"University of California, Berkeley"
+2026-12-23 21:58:04.203,person 2,edit cell,Arunabha Sen,SubField,e,
+2026-12-23 21:58:03.341,person 2,edit cell,Arunabha Sen,SubField,,e
+2026-12-23 21:58:00.852,person 2,edit cell,Arunabha Sen,SubField,Computer Graphics,
+2026-12-23 21:57:59.833,person 2,edit cell,Arunabha Sen,SubField,Computer Networks,
+2026-12-23 21:57:57.001,person 2,edit cell,Arunabha Sen,SubField,,Computer Education
+2026-12-23 21:57:56.358,person 2,edit cell,Arunabha Sen,SubField,Human-Computer Interaction,
+2026-12-23 18:09:28.476,person 2,edit cell,Baoxin Li,University,Arizona State University,Carnegie Mellon University
+2026-12-23 18:02:12.447,person 2,edit cell,Ashraf Gaffar,University,Boston College,"California State Polytechnic University, Pomona"
+2026-12-23 17:59:13.398,person 2,edit cell,Ming Zhao,FullName,Ming Zhaoas,Ming Zhao
+2026-12-23 17:59:07.860,person 2,edit cell,Ming Zhao,FullName,Ming Zhao,Ming Zhaoas
+2026-12-23 17:58:23.357,person 2,edit cell,Ashraf Gaffar,Bachelors,TU Dortmund,Abadan Institute of Technology
+2026-12-23 17:51:41.800,person 2,edit cell,Arunabha Sen,University,Augusta University,Arizona State University
+2026-12-23 17:51:39.783,person 2,edit cell,Arunabha Sen,University,Arizona State University,Augusta University

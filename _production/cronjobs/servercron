@@ -5,3 +5,9 @@
 
 ### cd and rebuild csv for frontend
 */15 * * * * root cd /vol/drafty3 && /vol/drafty3/_production/cronjobs/frontend-csv-update.sh
+
+### post new flags as github issues
+*/5 * * * * root cd /vol/drafty3 && /vol/drafty3/_production/cronjobs/github-sync.sh
+
+### copy the dbs off this server every night
+30 3 * * * root /vol/drafty3/_production/cronjobs/db-backup.sh

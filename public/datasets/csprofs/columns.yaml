@@ -2,11 +2,13 @@ FullName:
   type: string
   width: "15%"
   edit: free_text
+  search: true # identifies a row in a web search for its info
 
 University:
   type: string
   width: "20%"
   edit: dropdown
+  search: true
 
 JoinYear:
   type: string

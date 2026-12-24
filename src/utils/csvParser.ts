@@ -37,7 +37,7 @@ const fetchYamlSchema = async (yamlFilePath?: string): Promise<YamlSchema> => {
 
     for (const [key, value] of Object.entries(schema)) {
       if (typeof value === 'object' && value !== null && 'type' in value && 'edit' in value) {
-        if (!['string', 'string[]'].includes(value.type) && !['free_text', 'dropdown', 'dropdown_free_text', 'multi_select'].includes(value.edit)) {
+        if (!['string', 'string[]'].includes(value.type) || !['free_text', 'dropdown', 'dropdown_free_text', 'multi_select', 'multi_select_free_text'].includes(value.edit)) {
           console.log(`Invalid type or edit value for column "${key}" in YAML schema.`);
         }
         else {
@@ -85,6 +85,9 @@ export const fetchCsvData = async (
   try {
     const columnSchema = await fetchYamlSchema(yamlSchemaFilePath);
     const response = await fetch(csvFilePath);
+    if (!response.ok) {
+      throw new Error(`Could not load CSV from ${csvFilePath}: ${response.status}`);
+    }
     const csvData = await response.text();
 
     return new Promise((resolve, reject) => {
@@ -140,7 +143,13 @@ export const fetchCsvData = async (
           });
 
           const optionsLists = generateOptionsLists(parsedData);
-          const columnKeys = Object.keys(parsedData[0] || {}).filter((key) => key !== 'idUniqueID');
+          // order columns as listed in the YAML schema, with any extra csv columns after
+          // (read from the header so a dataset with no rows yet still has columns)
+          const csvKeys = (results.meta.fields ?? []).filter((key) => key !== 'idRow');
+          const columnKeys = [
+            ...Object.keys(columnSchema).filter((key) => csvKeys.includes(key)),
+            ...csvKeys.filter((key) => !(key in columnSchema)),
+          ];
 
           for (const key of columnKeys) {
             if (!columnSchema[key]) {

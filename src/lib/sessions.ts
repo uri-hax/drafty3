@@ -1,36 +1,20 @@
 import { getUsersAPI } from "./api";
-
-export interface BackendProfile {
-  IDProfile: number;
-  DateCreated: string;
-  DateUpdated: string;
-}
-
-export interface BackendSession {
-  IDSession: number;
-  IDProfile: number;
-  Start: string;
-  End: string;
-}
+import { clientHeaders } from "./clientId";
 
 export interface EnsureSessionResponse {
-  profile: BackendProfile;
-  session: BackendSession;
+  idUser: number;
+  idSession: number;
 }
 
 export async function ensureSession(): Promise<EnsureSessionResponse> {
   const res = await fetch(`${getUsersAPI()}/sessions`, {
     method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: clientHeaders(),
   });
 
   if (!res.ok) {
     throw new Error(`Failed to create/reuse session: ${res.status}`);
   }
 
-  const payload = (await res.json()) as EnsureSessionResponse;
-  return payload;
+  return (await res.json()) as EnsureSessionResponse;
 }

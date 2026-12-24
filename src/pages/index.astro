@@ -1,84 +1,307 @@
 ---
+import fs from 'fs';
+import path from 'path';
+import Papa from 'papaparse';
 import Layout from '../layouts/Layout.astro';
+import { datasets } from '../config/AppConfig';
+
+const base = import.meta.env.BASE_URL;
+
+// how many column names a card lists before summing up the rest
+const maxColumnsShown = 8;
+
+// reads a csv from public/, or nothing if it hasn't been built yet
+const readCsv = (file?: string) => {
+	if (!file) return null;
+	const csvPath = path.resolve(`./public/${file}`);
+	if (!fs.existsSync(csvPath)) return null;
+	return Papa.parse<Record<string, string>>(fs.readFileSync(csvPath, 'utf-8'), { header: true, skipEmptyLines: true });
+};
+
+// everything a card shows comes from the dataset's own files, so any table gets one without changes here
+const cards = Object.entries(datasets).map(([name, ds]) => {
+	const table = readCsv(ds.csv);
+	const columns = table?.meta.fields?.filter((f) => f !== 'idRow') ?? [];
+	const rows = table ? new Set(table.data.map((r) => r.idRow)).size : 0;
+
+	const history = readCsv(ds.editHistory);
+	const edits = history?.data.length ?? 0;
+	const lastEdit = history?.data.map((r) => r.When).filter(Boolean).sort().at(-1);
+
+	return { name, label: ds.label, columns, rows, edits, lastEdit, hasHistory: Boolean(ds.editHistory) };
+});
+
+const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+const day = (when?: string) => {
+	const date = when ? new Date(when) : null;
+	return date && !isNaN(date.getTime())
+		? date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+		: null;
+};
 ---
 
-<Layout title="Welcome to Drafty Protoype.">
+<Layout title="Drafty">
+	<header class="topbar">
+		<a class="brand" href={base}>Drafty</a>
+	</header>
+
 	<main>
-		<h1>Welcome to <span class="text-gradient">Drafty</span></h1>
-		<base href={import.meta.env.BASE_URL} />
-		<h2><a href="/drafty3/csprofs">Computer Science Professors Tabular Dataset</a></h2>
-		<!-- <h2><a href="/drafty3/students">Students Dataset</a></h2> -->
-		<p class="instructions">
-			To get started, select a dataset above. 
-			Anyone is free to visit and edit the dataset. :)
-		</p>
+		<section class="intro">
+			<h1>Drafty</h1>
+			<p class="lead">Open tabular datasets that anyone can read, edit, and help fix.</p>
+			<p>
+				Pick a table below to start. Click any cell to change it: no account needed. Every change is
+				kept, and if something looks wrong, you can flag it for discussion on GitHub.
+			</p>
+		</section>
+
+		<section aria-labelledby="datasets-heading">
+			<h2 id="datasets-heading">Datasets</h2>
+
+			{cards.length === 0 ? (
+				<p class="empty">No datasets are turned on yet. Enable one in <code>datasets.json</code>.</p>
+			) : (
+				<ul class="cards">
+					{cards.map((card) => (
+						<li class="card">
+							<h3><a href={`${base}${card.name}`}>{card.label}</a></h3>
+
+							<p class="stats">
+								{card.rows > 0
+									? `${count(card.rows, 'row')} · ${count(card.columns.length, 'column')}`
+									: 'No rows yet'}
+								{card.edits > 0 && ` · ${count(card.edits, 'edit')}`}
+							</p>
+							{day(card.lastEdit) && <p class="updated">Last edited {day(card.lastEdit)}</p>}
+
+							{card.columns.length > 0 && (
+								<ul class="columns" aria-label={`${card.label} columns`}>
+									{card.columns.slice(0, maxColumnsShown).map((col) => <li>{col}</li>)}
+									{card.columns.length > maxColumnsShown && (
+										<li class="more">+{card.columns.length - maxColumnsShown} more</li>
+									)}
+								</ul>
+							)}
+
+							<div class="actions">
+								<a class="button primary" href={`${base}${card.name}`}>Open Dataset</a>
+								{card.hasHistory && (
+									<a class="button" href={`${base}${card.name}/history`}>Edit history</a>
+								)}
+							</div>
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
+
+		<section aria-labelledby="how-heading">
+			<h2 id="how-heading">How it works</h2>
+			<ol class="steps">
+				<li>
+					<strong>Edit</strong>
+					<span>Click a cell, pick a suggested value or type your own. It saves right away, with a brief undo.</span>
+				</li>
+				<li>
+					<strong>Keep</strong>
+					<span>Nothing is overwritten. Earlier values stay with each cell, and every table has an edit history.</span>
+				</li>
+				<li>
+					<strong>Flag</strong>
+					<span>Not sure, or can't fix it yourself? Flag the value, cell, or row, and choose a person, an AI agent, or either to review it.</span>
+				</li>
+			</ol>
+		</section>
 	</main>
 </Layout>
 
 <script>
-    import { getUsersAPI } from "../lib/api";
-    const apiUrl = getUsersAPI();
-    fetch(`${apiUrl}/sessions`, {
+	import { getUsersAPI } from "../lib/api";
+	import { clientHeaders } from "../lib/clientId";
+	const apiUrl = getUsersAPI();
+	fetch(`${apiUrl}/sessions`, {
 		method: "POST",
-		credentials: "include"
+		headers: clientHeaders(),
 	}).catch(err => console.error("Session init failed", err));
 </script>
 
 <style>
+	.topbar {
+		display: flex;
+		align-items: center;
+		padding: 0.5em;
+		background: var(--surface);
+		border-bottom: 1px solid var(--line);
+	}
+
+	/* the same blue brand button as the table pages, at the size of their bar buttons */
+	.brand {
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		padding: 4px 10px;
+		border-radius: 4px;
+		background: var(--blue);
+		color: #ffffff;
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
+
+	.brand:hover {
+		background: var(--blue-dark);
+		text-decoration: none;
+	}
+
 	main {
-		margin: auto;
-		padding: 1rem;
-		width: 800px;
-		max-width: calc(100% - 2rem);
-		color: white;
-		font-size: 20px;
+		box-sizing: border-box;
+		width: 960px;
+		max-width: 100%;
+		margin: 0 auto;
+		padding: 2.5rem 1.25rem 4rem;
 		line-height: 1.6;
 	}
-	.astro-a {
-		position: absolute;
-		top: -32px;
-		left: 50%;
-		transform: translatex(-50%);
-		width: 220px;
-		height: auto;
-		z-index: -1;
-	}
+
 	h1 {
-		font-size: 4rem;
-		font-weight: 700;
-		line-height: 1;
-		text-align: center;
-		margin-bottom: 1em;
+		margin: 0 0 0.25rem;
+		font-size: 2.5rem;
+		line-height: 1.1;
+		color: var(--heading);
 	}
-	.text-gradient {
-		background-image: var(--accent-gradient);
-		-webkit-background-clip: text;
-		-webkit-text-fill-color: transparent;
-		background-size: 400%;
-		background-position: 0%;
+
+	.lead {
+		margin: 0 0 0.75rem;
+		font-size: 1.15rem;
+		color: var(--heading);
 	}
-	.instructions {
-		margin-bottom: 2rem;
-		border: 1px solid rgba(var(--accent-light), 25%);
-		background: linear-gradient(rgba(var(--accent-dark), 66%), rgba(var(--accent-dark), 33%));
-		padding: 1.5rem;
-		border-radius: 8px;
+
+	.intro p:last-child {
+		margin: 0;
+		font-size: 0.95rem;
 	}
-	.instructions code {
-		font-size: 0.8em;
-		font-weight: bold;
-		background: rgba(var(--accent-light), 12%);
-		color: rgb(var(--accent-light));
-		border-radius: 4px;
-		padding: 0.3em 0.4em;
+
+	h2 {
+		margin: 2.75rem 0 1rem;
+		padding-bottom: 0.4rem;
+		border-bottom: 1px solid var(--line);
+		font-size: 0.85rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted);
 	}
-	.instructions strong {
-		color: rgb(var(--accent-light));
-	}
-	.link-card-grid {
+
+	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(24ch, 1fr));
-		gap: 2rem;
+		/* auto-fit stretches the cards across the full width, as wide as How it works, however many there are */
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+		gap: 1rem;
+		margin: 0;
 		padding: 0;
+		list-style: none;
+	}
+
+	.card {
+		display: flex;
+		flex-direction: column;
+		padding: 1.1rem 1.25rem;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--surface);
+	}
+
+	.card:hover {
+		border-color: var(--blue-text);
+	}
+
+	h3 {
+		margin: 0 0 0.3rem;
+		font-size: 1.15rem;
+	}
+
+	.stats,
+	.updated {
+		margin: 0;
+		font-size: 0.85rem;
+	}
+
+	.updated {
+		color: var(--muted);
+	}
+
+	.columns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0.9rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.columns li {
+		padding: 1px 8px;
+		border-radius: 999px;
+		background: var(--surface-alt);
+		border: 1px solid var(--line);
+		font-size: 0.75rem;
+	}
+
+	.columns .more {
+		color: var(--muted);
+	}
+
+	.actions {
+		display: flex;
+		gap: 8px;
+		margin-top: auto;
+		padding-top: 1.1rem;
+	}
+
+	/* the rounded, blue-outlined buttons used in the cell panel */
+	.button {
+		padding: 3px 12px;
+		border: 1px solid var(--blue-text);
+		border-radius: 6px;
+		font-size: 0.85rem;
+	}
+
+	.button:hover {
+		background: var(--blue-tint);
+		text-decoration: none;
+	}
+
+	.button.primary {
+		border-color: var(--blue);
+		background: var(--blue);
+		color: #ffffff;
+	}
+
+	.button.primary:hover {
+		background: var(--blue-dark);
+	}
+
+	.steps {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+		gap: 1.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 0.9rem;
+	}
+
+	.steps strong {
+		display: block;
+		margin-bottom: 0.2rem;
+		color: var(--blue-text);
+	}
+
+	.empty {
+		color: var(--muted);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--blue-text);
+		outline-offset: 2px;
 	}
 </style>

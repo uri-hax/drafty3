@@ -5,6 +5,8 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/vol/drafty3/backend
+# settings like GITHUB_REPO live here, outside git; the leading - makes the file optional
+EnvironmentFile=-/etc/drafty/backend.env
 ExecStart=/vol/drafty3/bin/drafty-backend
 Restart=always
 RestartSec=3

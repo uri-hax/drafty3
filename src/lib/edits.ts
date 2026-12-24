@@ -1,74 +1,94 @@
+import type { Provenance } from "./provenance";
 import { getAPI } from "./api";
+import { postJSON } from "./interactions";
 
-// base API call for edit-related GET requests.
-export function getEditInformation<T>(
-  url: string,
-  onSuccess?: (data: T, res: Response) => void,
-  onError?: (err: Response | Error) => void
-) {
-  fetch(url, {
-    method: "GET",
-    // sends cookie so backend can read the session
-    credentials: "include", 
-    headers: {
-      "Content-Type": "application/json",
-    },
-  })
-    .then(async (res) => {
-      if (!res.ok) {
-        onError?.(res);
-        return;
-      }
-
-      // try to parse JSON
-      try {
-        const data = (await res.json()) as T;
-        onSuccess?.(data, res);
-      } 
-      catch (e) {
-        onSuccess?.(null as unknown as T, res);
-      }
-    })
-    .catch((err) => {
-      console.error("Network error fetching edit information:", err);
-      onError?.(err);
-    });
-}
-
-// type for json response from getColumnId
-export type GetColumnIdResponse = {
-  idSuggestionType: number;
+export type ColumnInfo = {
+  idColumn: number;
+  name: string;
+  isMultiValue: number;
+  isListOnly: number;
 };
 
-// get column id given column name
-export function getColumnId(
-  name: string,
-  onSuccess?: (data: GetColumnIdResponse, res: Response) => void,
-  onError?: (err: Response | Error) => void
-) {
-  getEditInformation<GetColumnIdResponse>(
-    `${getAPI()}/suggestiontypes/${name}`,
-    onSuccess,
-    onError
-  );
-}
-
-// type for SuggestionTypeValues rows
-export type SuggestionTypeValue = {
-  IDSuggestionType: number;
-  Value: string;
-  Active: number;
+export type ValueLine = {
+  idCellValue: number;
+  value: string;
+  isAllowed: boolean;
+  addedBy?: Provenance; // missing on values shown from the csv while the backend is down
+  madeCurrentBy?: Provenance; // who switched the cell back to it, when that's someone else
 };
 
-// get active values for a suggestion type id
-export function getSuggestionTypeValues(
-  id: number,
-  onSuccess?: (data: SuggestionTypeValue[], res: Response) => void,
-  onError?: (err: Response | Error) => void
-) {
-  getEditInformation<SuggestionTypeValue[]>(
-    `${getAPI()}/suggestiontypevalues/${id}`,
-    onSuccess,
-    onError
-  );
+// who the person raising a flag wants to review it: always their own choice, never a default
+export type Reviewer = "human" | "ai" | "either";
+
+export type FlagInfo = {
+  idFlag: number;
+  idRow: number;
+  idColumn?: number;
+  idCellValue?: number;
+  reason: string;
+  issueUrl?: string;
+};
+
+// everything the cell panel shows
+export type CellInfo = {
+  idRow: number;
+  idColumn: number;
+  current: ValueLine[];
+  earlier: ValueLine[];
+  flags: FlagInfo[];
+};
+
+// the current state of a row changed since the csv was last built
+export type ChangedRow = {
+  idRow: number;
+  active: boolean;
+  cells: Record<string, string[]>;
+};
+
+// one change to one value; see editRequest in the backend for what each combination means
+export type EditBody = {
+  idRow: number;
+  idColumn: number;
+  value?: string;
+  target?: number;
+  remove?: boolean;
+  seen?: string;
+  undoOf?: number;
+};
+
+export type EditResponse = {
+  changed?: boolean;
+  idEdit?: number;
+  cell?: CellInfo;
+  error?: string;
+};
+
+async function getJSON<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`GET ${url}: ${res.status}`);
+  }
+  return (await res.json()) as T;
 }
+
+export const getColumns = () => getJSON<ColumnInfo[]>(`${getAPI()}/columns`);
+
+// a list-only column's allowed values, or the values in use as suggestions
+export const getColumnValues = (idColumn: number) =>
+  getJSON<{ isListOnly: boolean; values: string[] }>(`${getAPI()}/columns/${idColumn}/values`);
+
+export const getCell = (idRow: number, idColumn: number) =>
+  getJSON<CellInfo>(`${getAPI()}/cells/${idRow}/${idColumn}`);
+
+export const getChanges = () => getJSON<ChangedRow[]>(`${getAPI()}/changes`);
+
+export const postEdit = (body: EditBody) => postJSON<EditResponse>(`${getAPI()}/edits`, body);
+
+export const postFlag = (body: {
+  idRow: number;
+  idColumn?: number;
+  idCellValue?: number;
+  reason: string;
+  source?: string;
+  reviewer: Reviewer;
+}) => postJSON<FlagInfo & { error?: string }>(`${getAPI()}/flags`, body);

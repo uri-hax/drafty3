@@ -5,7 +5,8 @@ set -e
 
 echo "STARTING Drafty Backend Build/Deployment..."
 
-SCRIPT_DIR=$(pwd)
+# the directory this script lives in, so it works from cron (run from the repo root) too
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BACKEND_DIR="/vol/drafty3/backend"
 
 BACKEND_SERVICE="drafty-backend.service"

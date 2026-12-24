@@ -2,14 +2,12 @@
 import DatasetTemplate from '../templates/datasetTemp.astro';
 import App from '../components/App.tsx';
 import appCssUrl from '../components/App.css?url';
+import { datasets } from '../config/AppConfig';
 
 export const prerender = true;
 
 export function getStaticPaths() {
-  return [
-    { params: { dataset: "csprofs" } },
-    // { params: { dataset: "students" } },
-  ];
+  return Object.keys(datasets).map((dataset) => ({ params: { dataset } }));
 }
 
 const { dataset } = Astro.params;

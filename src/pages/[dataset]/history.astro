@@ -1,13 +1,11 @@
 ---
 import AppEdit from '../../components/AppEdit';
+import { editFiles } from '../../config/AppConfig';
 
 export const prerender = true;
 
 export function getStaticPaths() {
-  return [
-    { params: { dataset: "csprofs" } },
-    // { params: { dataset: "students" } },
-  ];
+  return Object.keys(editFiles).map((dataset) => ({ params: { dataset } }));
 }
 ---
  

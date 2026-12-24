@@ -1,3 +1,17 @@
+/* every font in the UI is monospaced; form controls don't inherit the page's font on their own.
+   Keep in step with monoFont in src/config/theme.ts */
+html, body, button, input, textarea, select {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  }
+
+/* the dark palette, so nothing flashes white before the app draws. Keep in step with colors in
+   src/config/theme.ts */
+html, body {
+    background-color: #0d1117;
+    color: #e6edf3;
+    color-scheme: dark;
+  }
+
 /* Reset styles to avoid unexpected behavior */
 html, body {
     margin: 0;
@@ -56,7 +70,7 @@ html, body {
   .grid-container {
     flex: 1; /* Take up remaining space */
     overflow: auto; /* Make this section scrollable */
-    background-color: white; /* Ensure proper contrast */
+    background-color: #0d1117; /* the page color, under and around the grid */
     display: flex; /* Ensure the grid takes full space */
     justify-content: center;
     align-items: stretch; /* Prevent grid shrinking */
@@ -66,14 +80,14 @@ html, body {
   .data-grid-cell {
     height: 100%; /* Ensure grid content stretches to fill the container */
     width: 100%; /* Take full width of the parent container */
-    background-color: white !important; /* Background color for better contrast */
+    background-color: #0d1117 !important; /* the page color */
     box-sizing: border-box; /* Ensure padding fits correctly */
     overflow: auto; /* Make the grid content scrollable */
   }
   
   /* Force bubble content to wrap and align properly */
   [data-kind="bubble"] {
-    background-color: blue !important;
+    background-color: #083549 !important;
     display: flex; /* Flexbox to handle bubble layout */
     flex-wrap: wrap; /* Ensure bubbles wrap to the next line if needed */
     align-items: flex-start; /* Align bubbles at the top */
@@ -85,7 +99,7 @@ html, body {
   
   /* Style individual bubbles */
   [data-kind="bubble"] .bubble {
-    background-color: blue !important;
+    background-color: #083549 !important;
     border-radius: 12px;
     padding: 5px 10px;
     margin-right: 5px; /* Space between bubbles */
@@ -104,9 +118,9 @@ html, body {
   
   /* Ensure text inside grid cells is visible */
   .data-grid-cell .gdg-cell-content {
-    color: black !important; /* Force text color to black */
+    color: #e6edf3 !important; /* the palette's text color */
   }
   
   .data-grid-cell .gdg-cell-content span {
-    color: black !important; /* Force span content to black */
+    color: #e6edf3 !important;
   }

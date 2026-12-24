@@ -2,23 +2,19 @@
 import fs from 'fs';
 import path from 'path';
 import Papa from 'papaparse';
+import { datasetFiles } from '../config/AppConfig';
 
 const { dataset } = Astro.props;
 
-// const csvFile =
-//   dataset === "csprofs"
-//     ? "suggestions.csv"
-//     : "students.csv";
+const csvFile = datasetFiles[dataset].csv;
 
-const csvFile = "suggestions.csv";
-
-// 1. Read CSV
+// 1. Read CSV (a new dataset may not have one until the cron job first builds it)
 const csvPath = path.resolve(`./public/${csvFile}`);
-const csvText = fs.readFileSync(csvPath, 'utf-8');
+const csvText = fs.existsSync(csvPath) ? fs.readFileSync(csvPath, 'utf-8') : '';
 
-// 2. Parse CSV with types (assuming has idUniqueID column)
+// 2. Parse CSV with types (assuming has idRow column)
 type Row = {
-  idUniqueID: string;
+  idRow: string;
   [key: string]: string;
 };
 
@@ -28,12 +24,12 @@ const parsed = Papa.parse<Row>(csvText, {
 });
 
 const rows = parsed.data;
-const columnNames = parsed.meta.fields?.filter(f => f !== 'idUniqueID') ?? [];
+const columnNames = parsed.meta.fields?.filter(f => f !== 'idRow') ?? [];
 
-// 3. Group by idUniqueID
+// 3. Group by idRow
 const grouped = new Map<string, Row[]>();
 for (const row of rows) {
-  const id = row.idUniqueID;
+  const id = row.idRow;
 
   if (!grouped.has(id)) {
     grouped.set(id, []);

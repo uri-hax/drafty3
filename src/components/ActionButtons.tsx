@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { colors, monoFont } from "../config/theme";
 import {
   Button,
   Tooltip,
@@ -7,6 +8,9 @@ import {
 } from '@mui/material';
 
 import HistoryIcon from '@mui/icons-material/History';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import TableViewIcon from '@mui/icons-material/TableView';
 import AddBoxRoundedIcon from '@mui/icons-material/AddBoxRounded';
 import IndeterminateCheckBoxRoundedIcon from
@@ -14,30 +18,42 @@ import IndeterminateCheckBoxRoundedIcon from
 
 // custom style for primary brand button and action buttons
 const primaryGridButtonSx: SxProps<Theme> = {
-  backgroundColor: '#0b89ff',
-  border: '1px solid #0b89ff',
+  backgroundColor: colors.blue,
+  border: `1px solid ${colors.blue}`,
   boxShadow: 'none',
   textTransform: 'none',
-  fontFamily: 'monospace',
+  fontFamily: monoFont,
   color: '#fff',
 
   '&:hover': {
-    backgroundColor: '#0a7be6',
+    backgroundColor: colors.blueHover,
     boxShadow: 'none',
   },
 };
 
-// custom style for larger primary brand button
+// the brand button: filled blue, the same size as the other bar buttons
 const primaryGridButtonLargeSx: SxProps<Theme> = {
   ...primaryGridButtonSx,
-  fontSize: '1.2em',
+  fontSize: '0.9em',
   fontWeight: 600,
-  padding: '6px 14px',
+  padding: '4px 10px',
+  minHeight: 32,
 };
 
 // custom style for action buttons
+// on the dark bar the actions are quiet, so the blue Drafty button stays the one thing that stands out
 const gridActionButtonSx: SxProps<Theme> = {
   ...primaryGridButtonSx,
+  backgroundColor: 'transparent',
+  border: `1px solid ${colors.border}`,
+  color: colors.text,
+
+  '&:hover': {
+    backgroundColor: colors.raised,
+    borderColor: colors.borderStrong,
+    boxShadow: 'none',
+  },
+
   fontSize: '0.9em',
   padding: '4px 10px',
   minHeight: 32,
@@ -59,6 +75,10 @@ interface ActionButtonsProps {
   handleEditHistory: () => void;
   handleData: () => void;
   handleHomePage: () => void;
+  // shows the key to the grid's provenance icons
+  showProvenanceKey?: boolean;
+  // adds the admin icon to the key, only when the grid shows one
+  showAdminInKey?: boolean;
 }
 
 // component for action buttons - appear at top of grid page in header
@@ -73,8 +93,10 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
   handleEditHistory,
   handleData,
   handleHomePage,
+  showProvenanceKey,
+  showAdminInKey,
 }) => (
-  <div style={{ padding: '0.5em', backgroundColor: '#0b89ff' }}>
+  <div style={{ padding: '0.5em', backgroundColor: colors.surface, borderBottom: `1px solid ${colors.border}` }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5em' }}>
 
       {/* Primary brand button - goes back to home page */}
@@ -149,17 +171,36 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
         </Tooltip>
       )}
 
+      {/* key to the grid's provenance icons: who made each marked value current. Unmarked cells hold
+          values carried over from the earlier Drafty */}
+      {showProvenanceKey && (
+        <div aria-label="Key to the grid's icons" style={keyStyle}>
+          <span>Edits by</span>
+          <span style={keyItemStyle}>
+            <PersonOutlineIcon sx={keyIconSx} aria-hidden="true" /> Person
+          </span>
+          <span style={keyItemStyle}>
+            <SmartToyOutlinedIcon sx={keyIconSx} aria-hidden="true" /> AI
+          </span>
+          {showAdminInKey && (
+            <span style={keyItemStyle}>
+              <SettingsOutlinedIcon sx={keyIconSx} aria-hidden="true" /> Admin
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Downtime message if backend is not available */}
       {!backendAvailable && (
         <div
           style={{
             marginLeft: 'auto',
             maxWidth: '500px',
-            color: '#fff',
-            border: '1px solid #fff',
-            borderRadius: '999px',
+            color: colors.text,
+            border: `1px solid ${colors.borderStrong}`,
+            borderRadius: '5px',
             padding: '4px 10px',
-            fontFamily: 'monospace',
+            fontFamily: monoFont,
             fontSize: '0.80em',
             lineHeight: 1.2,
             textAlign: 'center',
@@ -170,12 +211,29 @@ const ActionButtons: React.FC<ActionButtonsProps> = ({
             transition: 'all 0.2s ease',
           }}
         >
-          Our server is currently experiencing downtime, so additions, deletions, and edits are not available. We apologize for the inconvenience and will be back up shortly.
+          We're sorry the database is under repair or down. All edits are paused.
         </div>
       )}
     </div>
   </div>
 );
+
+// the key sits at the right of the bar, in the grid icons' muted color
+const keyStyle: React.CSSProperties = {
+  marginLeft: 'auto',
+  display: 'flex',
+  alignItems: 'center',
+  gap: '14px',
+  padding: '0 6px',
+  color: colors.textMuted,
+  fontFamily: monoFont,
+  fontSize: '0.8em',
+  whiteSpace: 'nowrap',
+};
+
+const keyItemStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '4px' };
+
+const keyIconSx = { fontSize: 15, color: colors.textMuted };
 
 // export the component
 export default ActionButtons;

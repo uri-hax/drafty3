@@ -27,3 +27,8 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 
+
+# dataset and users dbs (the old drafty_new_gorm.db and users_gorm.db stay as they are)
+backend/db/users.db*
+backend/db/csprofs.db*
+backend/db/cscourses.db*

@@ -9,10 +9,12 @@ export interface ColumnData {
 }
 
 export type ColumnType = "string" | "string[]";
-export type EditType = "free_text" | "dropdown" | "dropdown_free_text" | "multi_select";
+export type EditType = "free_text" | "dropdown" | "dropdown_free_text" | "multi_select" | "multi_select_free_text";
 
 export type ColumnConfig = {
   type: ColumnType;
   edit?: EditType;
   width?: string; 
+  // its values help identify a row in a web search for the row's info (see lib/webSearch.ts)
+  search?: boolean;
 };

@@ -5,7 +5,6 @@ export async function checkBackendHealth(): Promise<boolean> {
   try {
     const res = await fetch(`${getAPI()}/health`, {
       method: "GET",
-      credentials: "include",
     });
 
     return res.ok;

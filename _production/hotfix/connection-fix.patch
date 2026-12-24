@@ -1,0 +1,16 @@
+--- a/backend/endpoints/server.go
++++ b/backend/endpoints/server.go
+@@ -307,5 +307,5 @@
+ 
+ 	// connect to db using gorm
+-	dbCsprofs, err := gorm.Open(sqlite.Open(csprofsPath), &gorm.Config{})
++	dbCsprofs, err := gorm.Open(sqlite.Open(csprofsPath+"?_busy_timeout=5000&_txlock=immediate"), &gorm.Config{})
+ 	if err != nil {
+ 		log.Fatal("failed to connect csprofs db:", err)
+@@ -318,5 +318,5 @@
+ 
+ 	// connect to users db using gorm
+-	dbUsers, err := gorm.Open(sqlite.Open(usersPath), &gorm.Config{})
++	dbUsers, err := gorm.Open(sqlite.Open(usersPath+"?_busy_timeout=5000&_txlock=immediate"), &gorm.Config{})
+ 	if err != nil {
+ 		log.Fatal("failed to connect users db:", err)

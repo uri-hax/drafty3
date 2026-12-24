@@ -1,0 +1,18 @@
+{
+  "csprofs": {
+    "label": "CS Professors",
+    "enabled": true,
+    "db": "csprofs.db",
+    "csv": "datasets/csprofs/data.csv",
+    "yaml": "datasets/csprofs/columns.yaml",
+    "editHistory": "datasets/csprofs/edit-history.csv"
+  },
+  "cscourses": {
+    "label": "CS Courses",
+    "enabled": false,
+    "db": "cscourses.db",
+    "csv": "datasets/cscourses/data.csv",
+    "yaml": "datasets/cscourses/columns.yaml",
+    "editHistory": "datasets/cscourses/edit-history.csv"
+  }
+}

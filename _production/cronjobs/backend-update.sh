@@ -30,10 +30,10 @@ if [ "$BEFORE_COMMIT" = "$AFTER_COMMIT" ]; then
   exit 0
 fi
 
-# if hashes don't match then check if there are changes in the backend endpoints directory 
-# if no changes in the endpoints directory then no deploy needed so exit
-if git diff --quiet "$BEFORE_COMMIT" "$AFTER_COMMIT" -- backend/endpoints/; then
-  echo "No endpoint changes pulled. Exiting."
+# if hashes don't match then check if there are changes to anything the server is built from or reads at startup
+# if none then no deploy needed so exit
+if git diff --quiet "$BEFORE_COMMIT" "$AFTER_COMMIT" -- backend/endpoints/ backend/datasets/ backend/store/ datasets.json public/*.yaml; then
+  echo "No backend changes pulled. Exiting."
   exit 0
 fi
 

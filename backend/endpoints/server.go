@@ -7,15 +7,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
-	"github.com/gorilla/sessions"
-	esession "github.com/labstack/echo-contrib/session"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
-	"gorm.io/driver/sqlite"
-	"gorm.io/gorm"
 
+	"drafty3/datasets"
 	"drafty3/endpoints/handler"
+	"drafty3/store"
 )
 
 // Source - https://stackoverflow.com/a/10510783
@@ -48,293 +47,98 @@ func resolveDdPath(key string) string {
 	return dbRoot
 }
 
-// students test db and routes currently disabled
-
-// create all api routes for main db and handlers for those routes
-func registerRoutes(api *echo.Group, db *gorm.DB) {
-	// create handlers with dataset db
-	suggestionsHandler := handler.NewSuggestionsHandler(db)
-	aliasHandler := handler.NewAliasHandler(db)
-	clickHandler := handler.NewClickHandler(db)
-	dataTypeHandler := handler.NewDataTypeHandler(db)
-	databaitCreateTypeHandler := handler.NewDatabaitCreateTypeHandler(db)
-	databaitNextActionHandler := handler.NewDatabaitNextActionHandler(db)
-	databaitTemplateTypeHandler := handler.NewDatabaitTemplateTypeHandler(db)
-	doubleClickHandler := handler.NewDoubleClickHandler(db)
-	editSuggestionHandler := handler.NewEditSuggestionHandler(db)
-	entryTypeHandler := handler.NewEntryTypeHandler(db)
-	interactionHandler := handler.NewInteractionHandler(db)
-	databaitTweetHandler := handler.NewDatabaitTweetHandler(db)
-	editHandler := handler.NewEditHandler(db)
-	interactionTypeHandler := handler.NewInteractionTypeHandler(db)
-	removeUserDataHandler := handler.NewRemoveUserDataHandler(db)
-	roleHandler := handler.NewRoleHandler(db)
-	searchTypeHandler := handler.NewSearchTypeHandler(db)
-	selectRangeHandler := handler.NewSelectRangeHandler(db)
-	suggestionTypeHandler := handler.NewSuggestionTypeHandler(db)
-	copyColumnHandler := handler.NewCopyColumnHandler(db)
-	searchHandler := handler.NewSearchHandler(db)
-	searchMultiHandler := handler.NewSearchMultiHandler(db)
-	sortHandler := handler.NewSortHandler(db)
-	suggestionTypeValuesHandler := handler.NewSuggestionTypeValuesHandler(db)
-	uniqueIdHandler := handler.NewUniqueIdHandler(db)
-	commentsHandler := handler.NewCommentsHandler(db)
-	commentVoteHandler := handler.NewCommentVoteHandler(db)
-	commentsViewHandler := handler.NewCommentsViewHandler(db)
-	databaitsHandler := handler.NewDatabaitsHandler(db)
-	databaitVisitHandler := handler.NewDatabaitVisitHandler(db)
-	editDelRowHandler := handler.NewEditDelRowHandler(db)
-	helpUsHandler := handler.NewHelpUsHandler(db)
-	copyHandler := handler.NewCopyHandler(db)
-	editNewRowHandler := handler.NewEditNewRowHandler(db)
-	pasteHandler := handler.NewPasteHandler(db)
-	searchGoogleHandler := handler.NewSearchGoogleHandler(db)
-	viewChangeHandler := handler.NewViewChangeHandler(db)
-	visitHandler := handler.NewVisitHandler(db)
-
-	log.Println("ENTERED registerRoutes")
-
-	// Health
-	api.GET("/health", handler.HealthCheck)
-
-	// Suggestions
-	api.GET("/suggestions/:id", suggestionsHandler.GetSuggestion)
-	api.POST("/suggestions", suggestionsHandler.CreateSuggestion)
-
-	// Alias
-	api.GET("/alias/:id", aliasHandler.GetAlias)
-	api.POST("/alias", aliasHandler.CreateAlias)
-
-	// Click
-	api.GET("/clicks/:id", clickHandler.GetClick)
-	api.POST("/clicks", clickHandler.CreateClick)
-
-	// DataType
-	api.GET("/datatypes/:id", dataTypeHandler.GetDataType)
-	api.POST("/datatypes", dataTypeHandler.CreateDataType)
-
-	// DatabaitCreateType
-	api.GET("/databaitcreatetypes/:id", databaitCreateTypeHandler.GetDatabaitCreateType)
-	api.POST("/databaitcreatetypes", databaitCreateTypeHandler.CreateDatabaitCreateType)
-
-	// DatabaitNextAction
-	api.GET("/databaitnextactions/:id", databaitNextActionHandler.GetDatabaitNextAction)
-	api.POST("/databaitnextactions", databaitNextActionHandler.CreateDatabaitNextAction)
-
-	// DatabaitTemplateType
-	api.GET("/databaittemplatetypes/:id", databaitTemplateTypeHandler.GetDatabaitTemplateType)
-	api.POST("/databaittemplatetypes", databaitTemplateTypeHandler.CreateDatabaitTemplateType)
-
-	// DoubleClick
-	api.GET("/doubleclicks/:id", doubleClickHandler.GetDoubleClick)
-	api.POST("/doubleclicks", doubleClickHandler.CreateDoubleClick)
-
-	// EditSuggestion
-	api.GET("/editsuggestion/:id", editSuggestionHandler.GetEditSuggestion)
-	api.POST("/editsuggestion", editSuggestionHandler.CreateEditSuggestion)
-
-	// EntryType
-	api.GET("/entrytypes/:id", entryTypeHandler.GetEntryType)
-	api.POST("/entrytypes", entryTypeHandler.CreateEntryType)
-
-	// Interaction
-	api.GET("/interactions/:id", interactionHandler.GetInteraction)
-	api.POST("/interactions", interactionHandler.CreateInteraction)
-
-	// DatabaitTweet
-	api.GET("/databaittweets/:id", databaitTweetHandler.GetDatabaitTweet)
-	api.POST("/databaittweets", databaitTweetHandler.CreateDatabaitTweet)
-
-	// Edit
-	api.GET("/edits/:id", editHandler.GetEdit)
-	api.POST("/edits", editHandler.CreateEdit)
-
-	// InteractionType
-	api.GET("/interactiontypes/:id", interactionTypeHandler.GetInteractionType)
-	api.POST("/interactiontypes", interactionTypeHandler.CreateInteractionType)
-
-	// RemoveUserData
-	api.GET("/removeuserdata/:id", removeUserDataHandler.GetRemoveUserData)
-	api.POST("/removeuserdata", removeUserDataHandler.CreateRemoveUserData)
-
-	// Role
-	api.GET("/roles/:id", roleHandler.GetRole)
-	api.POST("/roles", roleHandler.CreateRole)
-
-	// SearchType
-	api.GET("/searchtypes/:id", searchTypeHandler.GetSearchType)
-	api.POST("/searchtypes", searchTypeHandler.CreateSearchType)
-
-	// SelectRange
-	api.GET("/selectranges/:id", selectRangeHandler.GetSelectRange)
-	api.POST("/selectranges", selectRangeHandler.CreateSelectRange)
-
-	// SuggestionType
-	api.GET("/suggestiontypes/:name", suggestionTypeHandler.GetSuggestionType)
-	api.POST("/suggestiontypes", suggestionTypeHandler.CreateSuggestionType)
-
-	// CopyColumn
-	api.GET("/copycolumns/:id", copyColumnHandler.GetCopyColumn)
-	api.POST("/copycolumns", copyColumnHandler.CreateCopyColumn)
-
-	// Search
-	api.GET("/searches/:id", searchHandler.GetSearch)
-	api.POST("/searches", searchHandler.CreateSearch)
-
-	// SearchMulti
-	api.GET("/searchmultis/:id", searchMultiHandler.GetSearchMulti)
-	api.POST("/searchmultis", searchMultiHandler.CreateSearchMulti)
-
-	// Sort
-	api.GET("/sorts/:id", sortHandler.GetSort)
-	api.POST("/sorts", sortHandler.CreateSort)
-
-	// SuggestionTypeValues
-	api.GET("/suggestiontypevalues/:id", suggestionTypeValuesHandler.GetSuggestionTypeValues)
-	api.POST("/suggestiontypevalues", suggestionTypeValuesHandler.CreateSuggestionTypeValues)
-
-	// UniqueId
-	api.GET("/uniqueids/:id", uniqueIdHandler.GetUniqueId)
-	api.POST("/uniqueids", uniqueIdHandler.CreateUniqueId)
-
-	// Comments
-	api.GET("/comments/:id", commentsHandler.GetComments)
-	api.POST("/comments", commentsHandler.CreateComments)
-
-	// CommentVote
-	api.GET("/commentvotes/:id", commentVoteHandler.GetCommentVote)
-	api.POST("/commentvotes", commentVoteHandler.CreateCommentVote)
-
-	// CommentsView
-	api.GET("/commentsviews/:id", commentsViewHandler.GetCommentsView)
-	api.POST("/commentsviews", commentsViewHandler.CreateCommentsView)
-
-	// Databaits
-	api.GET("/databaits/:id", databaitsHandler.GetDatabaits)
-	api.POST("/databaits", databaitsHandler.CreateDatabaits)
-
-	// DatabaitVisit
-	api.GET("/databaitvisits/:id", databaitVisitHandler.GetDatabaitVisit)
-	api.POST("/databaitvisits", databaitVisitHandler.CreateDatabaitVisit)
-
-	// EditDelRow
-	api.GET("/editdelrows/:id", editDelRowHandler.GetEditDelRow)
-	api.POST("/editdelrows", editDelRowHandler.CreateEditDelRow)
-
-	// HelpUs
-	api.GET("/helpus/:id", helpUsHandler.GetHelpUs)
-	api.POST("/helpus", helpUsHandler.CreateHelpUs)
-
-	// Copy
-	api.GET("/copies/:id", copyHandler.GetCopy)
-	api.POST("/copies", copyHandler.CreateCopy)
-
-	// EditNewRow
-	api.GET("/editnewrows/:id", editNewRowHandler.GetEditNewRow)
-	api.POST("/editnewrows", editNewRowHandler.CreateEditNewRow)
-
-	// Paste
-	api.GET("/pastes/:id", pasteHandler.GetPaste)
-	api.POST("/pastes", pasteHandler.CreatePaste)
-
-	// SearchGoogle
-	api.GET("/searchgoogles/:id", searchGoogleHandler.GetSearchGoogle)
-	api.POST("/searchgoogles", searchGoogleHandler.CreateSearchGoogle)
-
-	// ViewChange
-	api.GET("/viewchanges/:id", viewChangeHandler.GetViewChange)
-	api.POST("/viewchanges", viewChangeHandler.CreateViewChange)
-
-	// Visit
-	api.GET("/visits/:id", visitHandler.GetVisit)
-	api.POST("/visits", visitHandler.CreateVisit)
-}
-
-// create all api routes for users db and handlers for those routes
-func registerUserRoutes(api *echo.Group, usersDB *gorm.DB) {
-	profileHandler := handler.NewProfileHandler(usersDB)
-	sessionsHandler := handler.NewSessionsHandler(usersDB)
-
-	api.GET("/profiles/:id", profileHandler.GetProfile)
-	api.POST("/profiles", profileHandler.CreateProfile)
-
-	api.GET("/sessions/:id", sessionsHandler.GetSessions)
-	api.POST("/sessions", sessionsHandler.CreateSessions)
-}
-
 // main function to set up the echo server and connect to dbs
 func main() {
 	// create echo instance
 	e := echo.New()
 
-	// set up session middleware with cookie store and a temporary secret key
-	store := sessions.NewCookieStore([]byte("temp_secret_key2"))
-
-	store.Options = &sessions.Options{
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
+	// add testing environment and live site CORS policy, plus any other site hosting the client
+	origins := []string{
+		"http://localhost:4321",
+		"https://uri-hax.github.io",
 	}
-
-	e.Use(esession.Middleware(store))
-
-	// add testing environment and live site CORS policy
+	if extra := os.Getenv("ALLOWED_ORIGINS"); extra != "" {
+		origins = append(origins, strings.Split(extra, ",")...)
+	}
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowOrigins: []string{
-			"http://localhost:4321",
-			"https://uri-hax.github.io",
-		},
-		AllowMethods: []string{
-			http.MethodGet,
-			http.MethodPost,
-			http.MethodPut,
-			http.MethodDelete,
-			http.MethodOptions,
-		},
+		AllowOrigins: origins,
+		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodOptions},
 		AllowHeaders: []string{
 			echo.HeaderOrigin,
 			echo.HeaderContentType,
 			echo.HeaderAccept,
+			echo.HeaderAuthorization,
+			handler.ClientIDHeader,
 		},
-		AllowCredentials: true,
 	}))
 
-	// get db paths from environment variables or use defaults
-	// dbRoot := resolveDdPath("DB_ROOT")
-	csprofsPath := filepath.Join(resolveDdPath("DB_PATH_CSPROFS"), "drafty_new_gorm.db")
-	usersPath := filepath.Join(resolveDdPath("DB_PATH_USERS"), "users_gorm.db")
+	// the largest thing anyone sends is a search with its matched values
+	e.Use(middleware.BodyLimit("256K"))
 
-	// connect to db using gorm
-	dbCsprofs, err := gorm.Open(sqlite.Open(csprofsPath), &gorm.Config{})
+	// read the enabled datasets from the repo root datasets.json
+	configPath, err := datasets.FindConfig()
 	if err != nil {
-		log.Fatal("failed to connect csprofs db:", err)
+		log.Fatalf("failed to find datasets config: %v", err)
+	}
+	enabled, err := datasets.Load(configPath)
+	if err != nil {
+		log.Fatalf("failed to load datasets config: %v", err)
+	}
+	yamlDir := filepath.Join(filepath.Dir(configPath), "public")
+
+	// resolve db paths
+	datasetsRoot := resolveDdPath("DB_PATH_DATASETS")
+	usersPath := filepath.Join(resolveDdPath("DB_PATH_USERS"), "users.db")
+
+	// connect to users db, the one place people and sessions live across every dataset
+	dbUsers, err := store.OpenUsers(usersPath)
+	if err != nil {
+		log.Fatalf("failed to connect users db: %v", err)
 	}
 
-	// dbStudents, err := gorm.Open(sqlite.Open(studentsPath), &gorm.Config{})
-	// if err != nil {
-	// 	log.Fatal("failed to connect students db:", err)
-	// }
+	// work out who each interaction is from, for every route
+	e.Use(handler.Identity(dbUsers))
 
-	// connect to users db using gorm
-	dbUsers, err := gorm.Open(sqlite.Open(usersPath), &gorm.Config{})
-	if err != nil {
-		log.Fatal("failed to connect users db:", err)
-	}
+	// the shared repo flags become issues in, for datasets without their own issueRepo, so the panel can
+	// link to them
+	issueRepo := os.Getenv("GITHUB_REPO")
 
 	// create api group
 	api := e.Group("/api")
 
-	// register routes for each dataset and users
-	registerRoutes(api.Group("/csprofs"), dbCsprofs)
-	//registerRoutes(api.Group("/students"), dbStudents)
-	registerUserRoutes(api.Group("/users"), dbUsers)
+	// connect to each dataset db and register its routes under its name
+	for _, name := range datasets.Names(enabled) {
+		dbPath := filepath.Join(datasetsRoot, enabled[name].DB)
+
+		// skip missing dbs rather than letting sqlite create an empty one
+		if exists, _ := pathExists(dbPath); !exists {
+			log.Printf("skipping dataset %s: %s not found, run dataset_init or dataset_seed", name, dbPath)
+			continue
+		}
+
+		db, err := store.OpenDataset(dbPath)
+		if err != nil {
+			log.Fatalf("failed to connect %s db: %v", name, err)
+		}
+
+		// the yaml defines the columns, so a deploy with a changed yaml takes effect by itself
+		if err := store.SyncColumns(db, filepath.Join(yamlDir, enabled[name].YAML)); err != nil {
+			log.Fatalf("failed to sync %s columns: %v", name, err)
+		}
+
+		h := &handler.Handler{DB: db, UsersDB: dbUsers, IssueRepo: enabled[name].RepoOr(issueRepo)}
+		h.RegisterRoutes(api.Group("/" + name))
+		log.Printf("Dataset %s: %s", name, dbPath)
+	}
+
+	// register routes for users
+	api.POST("/users/sessions", handler.CreateSession)
 
 	// start the server and log failures
-	log.Println("Server running on http://localhost:8081")
-	e.Logger.Fatal(e.Start(":8081"))
-
-	for _, r := range e.Routes() {
-		log.Println(r.Method, r.Path)
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8081"
 	}
+	log.Printf("Server running on http://localhost:%s", port)
+	e.Logger.Fatal(e.Start(":" + port))
 }

@@ -1,18 +1,20 @@
 ---
 interface Props {
 	title: string;
+	description?: string;
 }
 
-const { title } = Astro.props;
+const { title, description = "Open tabular datasets that anyone can read, edit, and help fix." } = Astro.props;
+const base = import.meta.env.BASE_URL;
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="description" content="Astro description" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="description" content={description} />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 	</head>
@@ -20,39 +22,47 @@ const { title } = Astro.props;
 		<slot />
 	</body>
 </html>
+
 <style is:global>
+	/* the same look as the table pages: the dark palette, the brand blue, and only monospaced fonts.
+	   Keep these in step with colors and monoFont in src/config/theme.ts */
 	:root {
-	--accent: 0, 149, 218;
-	--accent-light: 128, 202, 237;
-	--accent-dark: 0, 95, 155;
-	--accent-gradient: linear-gradient(
-		45deg,
-		rgb(var(--accent)),
-		rgb(var(--accent-light)) 30%,
-		white 60%
-	);
+		color-scheme: dark;
+		--bg: #0d1117;
+		--surface: #161b22;
+		--surface-alt: #1c2129;
+		--raised: #21262d;
+		--line: #30363d;
+		--line-strong: #484f58;
+		--text: #e6edf3;
+		--heading: #f0f6fc;
+		--muted: #9da7b3;
+		--blue: #007db8; /* filled buttons: a deeper shade of the brand blue, for white labels */
+		--blue-dark: #0070a3;
+		--blue-text: #0095da; /* the brand blue: text, outlines, focus */
+		--blue-tint: rgba(0, 149, 218, 0.14);
 	}
 
 	html {
-		font-family:
-			ui-monospace,
-			SFMono-Regular,
-			Menlo,
-			Monaco,
-			Consolas,
-			Liberation Mono,
-			Courier New,
-			monospace;
-		background: #13151a;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+		background: var(--bg);
+		color: var(--text);
 	}
 
+	body {
+		margin: 0;
+	}
+
+	button,
+	input,
+	textarea,
+	select,
 	code {
 		font-family: inherit;
 	}
 
-	a,
-	a:visited {
-		color: rgb(var(--accent));
+	a {
+		color: var(--blue-text);
 		text-decoration: none;
 	}
 

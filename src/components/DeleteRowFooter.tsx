@@ -10,8 +10,7 @@ import { TextField, Button, IconButton } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 // font style for the footer
-const monoFont =
-  "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+import { colors, monoFont } from '../config/theme';
 
 // interface for the delete row footer props
   interface DeleteRowFooterProps {
@@ -36,12 +35,12 @@ const DeleteRowFooter: React.FC<DeleteRowFooterProps> = ({
       bottom: 0,
       left: 0,
       right: 0,
-      backgroundColor: "white",
+      backgroundColor: colors.surface,
       padding: "10px",
       display: "flex",
       alignItems: "center",
       zIndex: 1000,
-      borderTop: "1px solid #ccc",
+      borderTop: `1px solid ${colors.border}`,
       overflowX: "auto",
       fontFamily: monoFont,
     }}

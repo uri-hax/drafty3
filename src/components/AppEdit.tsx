@@ -1,4 +1,6 @@
 import './App.css';
+import { ThemeProvider } from '@mui/material/styles';
+import { theme } from '../config/theme';
 import "@glideapps/glide-data-grid/dist/index.css";
 import React, { useState, useEffect } from 'react';
 import { type GridColumn } from "@glideapps/glide-data-grid";
@@ -9,6 +11,7 @@ import ActionButtons from './ActionButtons';
 import DataGridWrapper from './DataGridWrapper';
 import type { ColumnConfig } from '../interfaces/ColumnData';
 import { editFiles, datasetLabels } from "../config/AppConfig";
+import { checkBackendHealth } from '../lib/health';
 import { 
   handleHomePage,
   handleData,
@@ -41,6 +44,14 @@ export default function App() {
   const [filteredData, setFilteredData] = useState<ColumnData[]>([]);
   const [columnSchema, setColumnSchema] = useState<Record<string, ColumnConfig>>({});
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  // null until the health check answers, so the downtime message only shows when the backend is really down
+  const [backendAvailable, setBackendAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    checkBackendHealth()
+      .then(setBackendAvailable)
+      .catch(() => setBackendAvailable(false));
+  }, []);
 
   useEffect(() => {
     // gather data from csv and yaml, and apply any filters from the url
@@ -123,8 +134,10 @@ export default function App() {
 
   // render the app with the action buttons at the top and the data grid taking up the rest of the space
   return ( 
+    <ThemeProvider theme={theme}>
     <div className="App" style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
       <ActionButtons
+        backendAvailable={backendAvailable !== false}
         handleHomePage={() => handleHomePage(base)}
         handleData={() => handleData(base, dataset)}
         handleEditHistory={() => handleEditHistory(base, dataset)}
@@ -140,5 +153,6 @@ export default function App() {
         />
       </div>
     </div>
+    </ThemeProvider>
   );
 }
