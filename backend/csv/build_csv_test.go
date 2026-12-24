@@ -20,3 +20,15 @@ func TestEditedBy(t *testing.T) {
 		}
 	}
 }
+
+func TestToHour(t *testing.T) {
+	for in, want := range map[string]string{
+		"2026-12-23T23:29:31.323Z": "2026-12-23 23:00",
+		"2026-12-23T04:00:00.000Z": "2026-12-23 04:00",
+		"":                         "",
+	} {
+		if got := toHour(in); got != want {
+			t.Errorf("toHour(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 
 	_ "modernc.org/sqlite"
 
@@ -337,7 +336,7 @@ func buildHistory(db *sql.DB, columns []Column, outPath string, users map[int64]
 		}
 
 		records = append(records, []string{
-			strings.Replace(strings.TrimSuffix(timestamp, "Z"), "T", " ", 1),
+			toHour(timestamp),
 			editedBy(users, idSession),
 			action,
 			rowLabels[idRow.Int64],
@@ -356,6 +355,14 @@ func buildHistory(db *sql.DB, columns []Column, outPath string, users map[int64]
 	}
 	log.Printf("Wrote edit history to %s with %d changes", outPath, len(records))
 	return nil
+}
+
+// toHour shortens a stored timestamp to its date and hour (UTC), e.g. 2026-12-23 23:00
+func toHour(timestamp string) string {
+	if len(timestamp) < len("2006-01-02T15") {
+		return timestamp
+	}
+	return timestamp[:10] + " " + timestamp[11:13] + ":00"
 }
 
 // describeEdit gives an edit's old and new value
