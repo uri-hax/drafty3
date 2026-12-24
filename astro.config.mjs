@@ -8,7 +8,7 @@ const localDevAPI = process.env.PUBLIC_LOCAL_DEV_API || 'http://localhost:8081';
 export default defineConfig({
   integrations: [react()],
   output: 'static',
-  site: 'https://uri-hax.github.io',
+  site: 'https://drafty-research.github.io',
   base: basePath,
 
   // DEV ONLY proxy
