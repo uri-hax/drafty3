@@ -5,7 +5,8 @@
     "db": "csprofs.db",
     "csv": "datasets/csprofs/data.csv",
     "yaml": "datasets/csprofs/columns.yaml",
-    "editHistory": "datasets/csprofs/edit-history.csv"
+    "editHistory": "datasets/csprofs/edit-history.csv",
+    "issueRepo": "drafty-research/dataset-csprofs"
   },
   "cscourses": {
     "label": "CS Courses",
