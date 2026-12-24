@@ -1,6 +1,6 @@
 import './App.css';
 import { ThemeProvider } from '@mui/material/styles';
-import { theme } from '../config/theme';
+import { colors, theme } from '../config/theme';
 import "@glideapps/glide-data-grid/dist/index.css";
 import React, { useState, useEffect } from 'react';
 import { type GridColumn } from "@glideapps/glide-data-grid";
@@ -145,12 +145,19 @@ export default function App() {
       />
 
       <div className="grid-container" style={{ flexGrow: 1 }}>
-        <DataGridWrapper
-          columns={columns}
-          filteredData={filteredData}
-          gridWidth={gridWidth}
-          columnSchema={columnSchema}
-        />
+        {/* the file loaded but has no edits in it yet */}
+        {columns.length > 0 && data.length === 0 ? (
+          <p style={{ margin: "48px 16px", color: colors.textMuted }}>
+            No edits yet. Changes made to the {datasetLabel} table will show up here.
+          </p>
+        ) : (
+          <DataGridWrapper
+            columns={columns}
+            filteredData={filteredData}
+            gridWidth={gridWidth}
+            columnSchema={columnSchema}
+          />
+        )}
       </div>
     </div>
     </ThemeProvider>
